@@ -1,3 +1,4 @@
+// probe
 //! tmux: the running server's effective keymap, from `tmux list-keys -N -a`. The prefix table comes with each key
 //! written after the user's real prefix (`C-b c`); the root table (`bind -n`) with `-P ''`, since tmux otherwise puts
 //! the prefix before root keys too. A key's note is its description, or its command when it has none.
