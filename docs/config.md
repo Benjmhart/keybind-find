@@ -112,3 +112,4 @@ comes before that); if it
 crashes, runs out of time, or prints something that isn't a valid version 1 sheet, that is one line on stderr naming it
 and the rest of the list still shows. A stanza that can't be read (a missing `name` or `program`, a wrong type, an
 unknown key) is one line in the fzf picker's header, and the other plugins and your keys still apply.
+
