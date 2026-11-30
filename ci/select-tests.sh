@@ -7,6 +7,7 @@
 #       test <name>             one integration test (tests/<name>.rs)
 #     nothing printed means no tests. Why each path chose what it did goes to stderr.
 #   sh ci/select-tests.sh run [BASE]                               runs the selection against BASE (origin/staging).
+#   sh ci/select-tests.sh budget START                             fails loudly if over 5 min since START (epoch s).
 #
 # Anything this doesn't place selects the full suite: a wrong guess costs time, never coverage.
 set -eu
@@ -49,6 +50,12 @@ select_tests() {
   }
 }
 
+if [ "${1:-}" = budget ]; then
+  t=$(($(date +%s) - $2))
+  echo "CI took ${t}s; the per-PR budget is 300s."
+  [ "$t" -le 300 ] || { echo "::error title=CI budget::This run took ${t}s, over the 5-minute per-PR budget."; exit 1; }
+  exit 0
+fi
 if [ "${1:-}" != run ]; then select_tests; exit; fi
 
 base=${2:-origin/staging}
