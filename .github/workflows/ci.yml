@@ -46,7 +46,10 @@ jobs:
           if [ "$EVENT" = pull_request ]; then base=origin/$BASE_REF; else base=$BEFORE; fi
           # A new branch (all-zero before) or a base not in the history: the full suite.
           git rev-parse -q --verify "$base^{commit}" >/dev/null || full
-          sel=$(git diff --name-only "$base"...HEAD | sh ci/select-tests.sh)
+          # Its own line: a failed diff fails the step instead of selecting nothing. --no-renames: a moved file counts
+          # where it was, too.
+          changed=$(git diff --no-renames --name-only "$base"...HEAD)
+          sel=$(printf '%s\n' "$changed" | sh ci/select-tests.sh)
           echo "mode=pr" >> "$GITHUB_OUTPUT"
           echo "base=$base" >> "$GITHUB_OUTPUT"
           if printf '%s\n' "$sel" | grep -qxE 'full|unit providers::mpv::'; then mpv=true; else mpv=false; fi
