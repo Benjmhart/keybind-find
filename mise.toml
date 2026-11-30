@@ -12,6 +12,15 @@ rust = { version = "1.98.0", components = "rustfmt,clippy" }
 # Story 1.4's provider test runs real `nvim --headless`. aqua verifies the release checksum.
 "aqua:neovim/neovim" = "0.12.6"
 
+[tasks.ci-pr]
+description = "The per-PR gate (story 13.1): fmt, clippy, and only the tests the change touches (BASE: origin/staging)"
+run = [
+  "sh ci/select-tests.test.sh",
+  "cargo fmt --check",
+  "cargo clippy --all-targets --locked -- -D warnings",
+  "sh ci/select-tests.sh run",
+]
+
 [tasks.ci]
 description = "The gate: fmt, clippy, test (all --locked)"
 run = [

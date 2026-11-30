@@ -1,4 +1,7 @@
-# The gate (story 1.10): `mise run ci`, the same task next-story runs locally. mise.toml + mise.lock pin every tool
+# The gate (story 1.10). Per PR, and per push to staging, it runs `mise run ci-pr`: fmt, clippy and only the tests the
+# change touches (ci/select-tests.sh), within a 5-minute budget that fails the job when it's exceeded (story 13.1, Ben
+# 2026-11-30). The full `mise run ci` runs before releases: on release/* PRs, on pushes to main (the release
+# fast-forward) and by hand (workflow_dispatch). mise.toml + mise.lock pin every tool
 # the tests need (Rust with rustfmt/clippy, neovim), so CI and every machine get the same versions. The exception is
 # mpv, from the runner image's apt archive (unpinned; its version is printed).
 # Third-party actions are pinned to commit SHAs (tag in the comment): a moving tag is a supply-chain risk.
@@ -8,6 +11,7 @@ on:
   pull_request:
   push:
     branches: [main, staging]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,10 +22,38 @@ jobs:
     # A hung test (e.g. a stuck `nvim --headless`) must not hold the job, and the merge loop, for the 6h default.
     timeout-minutes: 15
     steps:
+      - run: echo "CI_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # PR code (tests, build scripts) runs below; keep the token out of .git/config.
           persist-credentials: false
+          # The selection diffs against the PR's base or the push's previous head.
+          fetch-depth: 0
+      # Full or per-PR; for per-PR, the diff base and whether the selection needs mpv. The refs come in through env,
+      # never pasted into the script.
+      - id: sel
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          full() { echo "mode=full" >> "$GITHUB_OUTPUT"; echo "mpv=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          case "$EVENT $REF $HEAD_REF" in
+            "workflow_dispatch "* | "push refs/heads/main"* | "pull_request "*" release/"*) full ;;
+          esac
+          if [ "$EVENT" = pull_request ]; then base=origin/$BASE_REF; else base=$BEFORE; fi
+          # A new branch (all-zero before) or a base not in the history: the full suite.
+          git rev-parse -q --verify "$base^{commit}" >/dev/null || full
+          # Its own line: a failed diff fails the step instead of selecting nothing. --no-renames: a moved file counts
+          # where it was, too.
+          changed=$(git diff --no-renames --name-only "$base"...HEAD)
+          sel=$(printf '%s\n' "$changed" | sh ci/select-tests.sh)
+          echo "mode=pr" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          if printf '%s\n' "$sel" | grep -qxE 'full|unit providers::mpv::'; then mpv=true; else mpv=false; fi
+          echo "mpv=$mpv" >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@8418fedb1110381a0d3ba51a7a415d7c1b884550 # v5.2.2
         with:
           version: 2026.10.17
@@ -36,7 +68,8 @@ jobs:
       # it comes from Ubuntu's signed archive; its version is the runner image's, printed below.
       # Retries stated explicitly (recent apt may already default to them): a mirror mid-sync fails a fetch now and then.
       # A mirror that stops answering hung this step until the job's limit once (6.33's first run): fail fast instead.
-      - timeout-minutes: 10
+      - if: steps.sel.outputs.mpv == 'true'
+        timeout-minutes: 10
         run: |
           # Short network timeouts: apt's default waits minutes per source, so one stalled source (a third-party list
           # in the runner image) outlasted the step; without -qq the log names it.
@@ -64,5 +97,13 @@ jobs:
           install 180
           install 180
           exit 1
-      - run: mpv --version
-      - run: mise run ci
+      - if: steps.sel.outputs.mpv == 'true'
+        run: mpv --version
+      - if: steps.sel.outputs.mode == 'full'
+        run: mise run ci
+      - if: steps.sel.outputs.mode == 'pr'
+        env:
+          BASE: ${{ steps.sel.outputs.base }}
+        run: mise run ci-pr "$BASE"
+      - if: always() && steps.sel.outputs.mode == 'pr'
+        run: sh ci/select-tests.sh budget "$CI_START"
