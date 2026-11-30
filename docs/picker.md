@@ -166,3 +166,4 @@ keybind-find doesn't size the picker; each picker's own settings do.
   for alacritty, above); a floating rule in your window manager can override it.
 - **wofi, rofi, dmenu and the others:** their own config file, or flags in `[picker] command`
   (`"--width", "60%"` for wofi, `"-l", "40"` for dmenu's lines).
+
