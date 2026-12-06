@@ -648,16 +648,17 @@ fi
 # killed; a survivor fails the run.
 hypr_wanted=""
 { wanted hyprland-phase || [[ " ${CASES:-} " == *" hyprland"* ]]; } && hypr_wanted=1
+# Its cases (cases, PHASE=hyprland), named in a run where the phase can't run them: the phase's row says why, not "no
+# such case".
+[ -n "$hypr_wanted" ] && SEEN+="hyprland-foot hyprland-oracle "
 render=$(ls /dev/dri/renderD* 2>/dev/null | head -1)
 if [ -n "$hypr_wanted" ] && ! command -v Hyprland >/dev/null; then
   record hyprland-phase "FAIL	Hyprland is not installed"
   FAILED=1
 elif [ -n "$hypr_wanted" ] && [ -z "$render" ]; then
   record hyprland-phase "skip	no GPU render node (/dev/dri/renderD*): Hyprland can't render here; tests/e2e/run passes one in from a host that has one"
-  # Its cases (cases, PHASE=hyprland) were named, not misspelt.
-  SEEN+="hyprland-foot hyprland-oracle "
 elif [ -n "$hypr_wanted" ] && ! Hyprland --verify-config >"$OUT/hyprland-verify.log" 2>&1; then
-  record hyprland-phase "FAIL	Hyprland rejects tests/e2e/home/.config/hypr/hyprland.lua	$(grep -v '^$' "$OUT/hyprland-verify.log" | tail -c 300 | tr '\n\t' '  ')"
+  record hyprland-phase "FAIL	Hyprland rejects tests/e2e/home/.config/hypr/hyprland.lua	$(sed -n '/Config parsing result/,$p' "$OUT/hyprland-verify.log" | grep -v -e '^$' -e 'parsing result' | tail -c 300 | tr '\n\t' '  ')"
   FAILED=1
 elif [ -n "$hypr_wanted" ]; then
   unset SWAYSOCK NIRI_SOCKET WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE
