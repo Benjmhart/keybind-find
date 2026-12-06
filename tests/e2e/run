@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # keybind-find's end-to-end check: builds the pinned image (tests/e2e/Dockerfile), builds keybind-find inside it from
 # this checkout (mounted read-only), starts each program in the cases for real and checks what `keybind-find dump`
-# lists for it. Needs only Docker. Exits 0 when every case passes.
+# lists for it. Needs only Docker (and a GPU render node for the hyprland phase, skipped without one). Exits 0 when
+# every case passes.
 #
 #   tests/e2e/run                    every case
 #   tests/e2e/run helix vim-live     only the cases named (tests/e2e/cases)
