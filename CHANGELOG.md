@@ -9,6 +9,7 @@ All notable changes to keybind-find are listed here. The format follows
 
 - labwc: the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them: at `<default/>` or when no keybind is read, a key bound again replacing the earlier one, a keybind with no action removing its key. Found as the session's window manager under Wayland; no focused window is read.
 - Hyprland: checked end to end against a real Hyprland 0.57.0 (headless, in the e2e image, on the host's GPU render node): a key of its config, the focused window, and the key of every bind against Hyprland's own `hyprctl binds`. Not yet tried on a real Hyprland desktop.
+- herbstluftwm: the keys the running herbstluftwm has bound, from `herbstclient list_keybinds`, each with its command; checked end to end against herbstluftwm 0.9.6's own list.
 
 ## [1.4.1] - 2026-11-25
 

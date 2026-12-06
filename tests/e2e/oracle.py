@@ -675,12 +675,38 @@ def hyprland_report(text):
     return keys
 
 
+# --- herbstluftwm -------------------------------------------------------------------------------------------------
+# `herbstclient list_keybinds` (v0.9.6 src/keymanager.cpp:77-86): COMBO<TAB>COMMAND<TAB>ARGS…, the combination's parts
+# joined by `+` (`-` taken too), an optional `Release` first (src/keycombo.cpp:96-120). Modifier names are X's
+# (src/keycombo.cpp:17-28); one keybind-find can't name is kept (`Mod2+x`) for KNOWN. A Release bind runs when a sent
+# chord's key is let go (src/xkeygrabber.cpp:46-69), so it is that chord.
+HLWM_MODS = {"Mod4": "super", "Super": "super", "Mod1": "alt", "Alt": "alt", "Control": "ctrl", "Ctrl": "ctrl",
+             "Shift": "shift"}
+
+
+def herbstluftwm_report(text):
+    """list_keybinds' lines as keys; a line with no command after a TAB is kept as `!line:…`."""
+    keys = set()
+    for line in filter(str.strip, text.splitlines()):
+        combo, tab, _ = line.partition("\t")
+        parts = re.split(r"[+-]", combo)
+        if not tab or not all(parts):
+            keys.add("!line:" + line)
+            continue
+        if parts[0] == "Release" and len(parts) > 1:
+            parts = parts[1:]
+        mods = [HLWM_MODS.get(m, m) for m in parts[:-1]]
+        keys.add("+".join([m for m in MOD_ORDER if m in mods] + [m for m in mods if m not in MOD_ORDER] + parts[-1:]))
+    return keys
+
+
 # Providers whose report gives each key's command: their dump keys carry that field of the bind too (`=> VALUE`).
 PAIRS = {"qutebrowser": "desc", "gimp": "action", "libreoffice": ("action", "desc")}
 
 REPORTS = {"kitty": kitty_report, "wezterm": wezterm_report, "zellij": zellij_report, "awesome": awesome_report,
            "lf": lf_report, "nnn": nnn_report, "kakoune": kakoune_report, "qutebrowser": qutebrowser_report,
-           "gimp": gimp_report, "libreoffice": libreoffice_report, "hyprland": hyprland_report}
+           "gimp": gimp_report, "libreoffice": libreoffice_report, "hyprland": hyprland_report,
+           "herbstluftwm": herbstluftwm_report}
 
 KNOWN = {
     "kitty": [
@@ -755,6 +781,11 @@ KNOWN = {
         ("*long_press:*", "a long press can't be sent as a tap: hyprland.rs leaves it out"),
         ("submap=*\tcatchall", "a submap's catch-all is no one key: hyprland.rs leaves it out"),
         ("submap=*[ ]*\t*", "a submap name with a space can't be a scope: hyprland.rs leaves its binds out"),
+    ],
+    # The e2e autostart binds one of each.
+    "herbstluftwm": [
+        ("*Mod2+*", "herbstluftwm.rs leaves out a Mod2 (Num Lock) modifier: keybind-find can't send it"),
+        ("*Mod5+*", "herbstluftwm.rs leaves out a Mod5 modifier: keybind-find can't send it"),
     ],
 }
 
@@ -1109,6 +1140,17 @@ def self_test():
     bad = hyprland_report(blk("mouse", "SUPER", "", "Return", "10"))
     assert len(bad) == 1 and fnmatch.fnmatchcase(next(iter(bad)), "*code:*"), bad
     assert compare(bad, set(), hyk)[0] == sorted(bad), bad
+    # list_keybinds lines from herbstluftwm 0.9.6 (tests/fixtures/herbstluftwm/list_keybinds.txt), plus the input
+    # forms and stray output.
+    hl = herbstluftwm_report("Mod4+Shift+Return\tspawn\txterm\nMod1+Control+Delete\tquit\nRelease+Mod4+Shift+p\tspawn\n"
+                             "Mod2+x\tclose\nMod4-Ctrl-a\tquit\nXF86AudioMute\tspawn\n\nstray\nMod4+\tclose\n")
+    assert hl == {"super+shift+Return", "ctrl+alt+Delete", "super+shift+p", "Mod2+x", "super+ctrl+a", "XF86AudioMute",
+                  "!line:stray", "!line:Mod4+\tclose"}, hl
+    hk = KNOWN["herbstluftwm"]
+    for k in ("Mod2+x", "super+Mod5+y"):
+        assert [p for p, *_ in hk if fnmatch.fnmatchcase(k, p)], k
+    for k in ("super+shift+Return", "ctrl+alt+Delete", "XF86AudioMute", "super+5"):
+        assert not [p for p, *_ in hk if fnmatch.fnmatchcase(k, p)], k
     print("oracle.py: self-test ok")
     return 0
 

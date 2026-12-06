@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# keybind-find's e2e autostart for herbstluftwm: synthetic, a few keybinds the herbstluftwm cases and the unit tests'
+# fixture (tests/fixtures/herbstluftwm/list_keybinds.txt) use. The e2e key is bound last: the phase waits for it.
+hc() { herbstclient "$@"; }
+hc keyunbind --all
+hc keybind Mod4-Return spawn xterm
+hc keybind Mod4+Shift+Return spawn xterm -e zsh
+hc keybind Ctrl-Alt-Delete quit
+hc keybind Super-1 use_index 0
+hc keybind Mod4-period use_index +1 --skip-visible
+hc keybind XF86AudioMute spawn amixer set Master toggle
+hc keybind Release-Mod4-Shift-p spawn echo e2e release
+# Left out: keybind-find can't send Mod2 (Num Lock) or Mod5.
+hc keybind Mod2-x close
+hc keybind Mod5-y close
+hc keybind Mod4-Shift-x spawn echo e2e quit

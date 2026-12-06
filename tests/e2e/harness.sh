@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs inside the e2e image (tests/e2e/run starts it): builds keybind-find from /src, then for each case in `cases`
-# starts the program for real (X11: Xvfb + i3, then awesome, then Openbox; Wayland: headless sway, then niri, labwc
+# starts the program for real (X11: Xvfb + i3, then awesome, Openbox and herbstluftwm; Wayland: headless sway, then niri, labwc
 # and Hyprland), waits until it has focus, runs `keybind-find dump` and checks it with check.py. Prints a table; exits 1 if
 # any case failed or was skipped (but a run naming no cases skips the hyprland phase without failing on a host with no
 # GPU render node it can use).
@@ -229,8 +229,8 @@ focused() {
   fi
 }
 
-# x NAME "PROVIDERS" "PROVIDER|KEY|DESC" [SETTLE] -- COMMAND...: an X11 case under i3 (or awesome or Openbox in its
-# phase, where `i3-msg kill` fails harmlessly and the process-group kill closes the window).
+# x NAME "PROVIDERS" "PROVIDER|KEY|DESC" [SETTLE] -- COMMAND...: an X11 case under i3 (or awesome, Openbox or
+# herbstluftwm in its phase, where `i3-msg kill` fails harmlessly and the process-group kill closes the window).
 x() {
   local name=$1 providers=$2 key=$3 settle=1
   shift 3
@@ -539,6 +539,33 @@ if wanted openbox-phase || [[ " ${CASES:-} " == *" openbox"* ]]; then
   timeout 5 tail --pid="$OPENBOX" -f /dev/null || kill -9 "$OPENBOX" 2>/dev/null
   wait "$OPENBOX" 2>/dev/null
   pkill -9 -x openbox 2>/dev/null && { record openbox-stop "FAIL	an openbox survived the phase"; FAILED=1; }
+  stop_daemons
+fi
+
+# --- X11: herbstluftwm on the same display -------------------------------------------------------------------------
+# Its autostart is tests/e2e/home/.config/herbstluftwm/autostart, run once the server is up: the cases wait until the
+# autostart's last keybind (`e2e quit`) is listed. Only when the phase or a herbstluftwm case is wanted.
+if wanted herbstluftwm-phase || [[ " ${CASES:-} " == *" herbstluftwm"* ]]; then
+  stop_daemons
+  herbstluftwm -c "$HOME/.config/herbstluftwm/autostart" >"$OUT/herbstluftwm.log" 2>&1 &
+  HLWM=$!
+  up=""
+  for _ in $(seq 100); do
+    herbstclient list_keybinds 2>/dev/null | grep -q 'e2e	quit$' && { up=1; break; }
+    kill -0 "$HLWM" 2>/dev/null || break
+    sleep 0.1
+  done
+  if [ -n "$up" ]; then
+    PHASE=herbstluftwm . "$E/cases"
+  else
+    record herbstluftwm-phase "FAIL	herbstluftwm didn't start	$(tail -c 300 "$OUT/herbstluftwm.log" | tr '\n\t' '  ')"
+    FAILED=1
+  fi
+  # Stopped as Openbox is: up to 5 s, then killed; a survivor fails the run.
+  kill "$HLWM" 2>/dev/null
+  timeout 5 tail --pid="$HLWM" -f /dev/null || kill -9 "$HLWM" 2>/dev/null
+  wait "$HLWM" 2>/dev/null
+  pkill -9 -x herbstluftwm 2>/dev/null && { record herbstluftwm-stop "FAIL	a herbstluftwm survived the phase"; FAILED=1; }
   stop_daemons
 fi
 kill "$XVFB" 2>/dev/null

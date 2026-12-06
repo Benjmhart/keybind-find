@@ -46,6 +46,8 @@ RUN pacman -S --noconfirm --needed labwc && pacman -Scc --noconfirm
 # Hyprland (0.57.0 at the snapshot; aquamarine 0.15.1) for the hyprland phase. It renders only through a GPU render
 # node, which tests/e2e/run passes in when the host has one.
 RUN pacman -S --noconfirm --needed hyprland && pacman -Scc --noconfirm
+# herbstluftwm (0.9.6 at the snapshot) for the herbstluftwm phase.
+RUN pacman -S --noconfirm --needed herbstluftwm && pacman -Scc --noconfirm
 # sway ships with cap_sys_nice, which a container's capability set doesn't allow: its exec fails with EPERM.
 RUN setcap -r /usr/bin/sway
 # zellij 0.46.0, newer than the snapshot (which has 0.45.1): its keybinding presets are what keybind-find reads now; 0.45

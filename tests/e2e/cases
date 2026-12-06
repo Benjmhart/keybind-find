@@ -382,6 +382,13 @@ elif [ "$PHASE" = openbox ]; then
   else
     record openbox-chain "FAIL	$line	$(tr '\n\t' '  ' < "$OUT/openbox.err" | cut -c1-300)"; FAILED=1
   fi
+elif [ "$PHASE" = herbstluftwm ]; then
+  # herbstluftwm on the same display, the other window managers stopped: its keybinds read live from the running
+  # herbstluftwm (tests/e2e/home/.config/herbstluftwm/autostart binds them).
+  x herbstluftwm   "herbstluftwm zsh" "herbstluftwm|super+shift+x|e2e quit" -- xterm -e zsh
+  # herbstluftwm's own report: the same `list_keybinds` keybind-find reads, so this checks keybind-find's translation
+  # (modifier names, separators, Release, what it leaves out); the herbstluftwm case's named key is the proof it ran.
+  o herbstluftwm-oracle herbstluftwm -- herbstclient list_keybinds
 elif [ "$PHASE" = wayland ]; then
   w foot-zsh       "sway foot zsh"       "sway|super+Return|exec foot"      -- foot zsh
   w foot-helix     "sway foot helix"     "foot|ctrl+shift+y|Spawns a new"   -- foot helix /tmp/e2e.rs

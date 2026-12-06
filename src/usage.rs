@@ -103,6 +103,7 @@ fn alternate(entries: &mut [Entry]) {
                     | "gnome"
                     | "awesome"
                     | "openbox"
+                    | "herbstluftwm"
                     | "sxhkd"
             )
         });
@@ -332,6 +333,10 @@ mod tests {
         assert_eq!(
             ranked(&[("labwc", 1), ("espanso", 1), ("nvim", 1)], ""),
             ["nvim0", "labwc0", "espanso0"]
+        );
+        assert_eq!(
+            ranked(&[("herbstluftwm", 1), ("espanso", 1), ("nvim", 1)], ""),
+            ["nvim0", "herbstluftwm0", "espanso0"]
         );
     }
 

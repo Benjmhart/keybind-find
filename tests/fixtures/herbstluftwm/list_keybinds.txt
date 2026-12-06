@@ -1,0 +1,10 @@
+Mod4+Return	spawn	xterm
+Mod4+Shift+Return	spawn	xterm	-e	zsh
+Mod1+Control+Delete	quit
+Mod4+1	use_index	0
+Mod4+period	use_index	+1	--skip-visible
+XF86AudioMute	spawn	amixer	set	Master	toggle
+Release+Mod4+Shift+p	spawn	echo	e2e	release
+Mod2+x	close
+Mod5+y	close
+Mod4+Shift+x	spawn	echo	e2e	quit
