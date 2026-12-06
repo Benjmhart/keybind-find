@@ -23,8 +23,13 @@ if [ -n "${E2E_OUT:-}" ]; then
   chmod a+rwx "$E2E_OUT"
   out=(-v "$(cd "$E2E_OUT" && pwd):/tmp/out")
 fi
+# The host's first GPU render node, if it has one: only the hyprland phase uses it (Hyprland renders through a DRM
+# node, with no software path); without one that phase is skipped. Never the KMS card* nodes.
+# ponytail: assumes the node is world-accessible (Arch's udev makes render nodes 0666); else add --group-add render.
+gpu=()
+for node in /dev/dri/renderD*; do [ -c "$node" ] && { gpu=(--device "$node"); break; }; done
 # --init reaps what the programs leave behind. ${out[@]+…}: an empty array under `set -u` (bash before 4.4).
 exec docker run --rm --init --shm-size=1g --network none \
-  "${volumes[@]}" ${out[@]+"${out[@]}"} \
+  "${volumes[@]}" ${out[@]+"${out[@]}"} ${gpu[@]+"${gpu[@]}"} \
   -e "CASES=$*" \
   "$image" bash /src/tests/e2e/harness.sh

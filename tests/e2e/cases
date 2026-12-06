@@ -1,11 +1,13 @@
-# The e2e cases, sourced by harness.sh once per phase (PHASE=x11, awesome, openbox, wayland, niri, then labwc).
+# The e2e cases, sourced by harness.sh once per phase (PHASE=x11, awesome, openbox, wayland, niri, labwc, then
+# hyprland).
 # Each names its case, the providers that must answer (each with at least one bind), and one key from tests/e2e/home
 # that must be listed: "PROVIDER|KEY|part of its description[|scope=value,...]". x: under i3, or under awesome or
 # Openbox in its phase (the focused window found through xdotool); w: under sway; p NAME MODE: picks through a fake portal under a
 # faked GNOME session on sway's display (harness.sh `p`); n: under niri; d: one provider dumped directly, after a setup
 # command (its desktop can't run here); o NAME PROVIDER -- COMMAND: the program's own key report (COMMAND) checked
-# against `keybind-find dump PROVIDER` by oracle.py; l: under labwc (its phase). The niri and labwc phases run only
-# when their names are wanted: name `niri-phase` with any niri case, `labwc-phase` with any labwc case.
+# against `keybind-find dump PROVIDER` by oracle.py; l: under labwc (its phase); h: under Hyprland (its phase). The
+# niri, labwc and hyprland phases run only when their names are wanted: name `niri-phase` with any niri case,
+# `labwc-phase` with any labwc case, `hyprland-phase` with any hyprland case.
 if [ "$PHASE" = x11 ]; then
   # Programs in a terminal with no keys of its own (xterm), and i3's own keys.
   x xterm-zsh      "i3 zsh"     "i3|super+Return|exec xterm"        -- xterm -e zsh
@@ -430,4 +432,12 @@ elif [ "$PHASE" = labwc ]; then
       FAILED=1
     fi
   fi
+elif [ "$PHASE" = hyprland ]; then
+  # Hyprland's binds from tests/e2e/home/.config/hypr/hyprland.lua, read live (`hyprctl -j binds`), beside the
+  # terminal's, found through `hyprctl -j activewindow`.
+  h hyprland-foot  "hyprland foot zsh"   "hyprland|super+Return|e2e terminal" -- foot zsh
+  # Hyprland's own text report (`hyprctl binds`) against the dump. Both read the same live bind list, so this checks
+  # keybind-find's translation (modmask, key names, submap scopes, what it leaves out), not Hyprland's config parsing:
+  # hyprland-foot's named key is that proof.
+  o hyprland-oracle hyprland -- hyprctl binds
 fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the e2e image (tests/e2e/run starts it): builds keybind-find from /src, then for each case in `cases`
-# starts the program for real (X11: Xvfb + i3, then awesome, then Openbox; Wayland: headless sway, then niri and
-# labwc), waits until it has focus, runs `keybind-find dump` and checks it with check.py. Prints a table; exits 1 if
+# starts the program for real (X11: Xvfb + i3, then awesome, then Openbox; Wayland: headless sway, then niri, labwc
+# and Hyprland), waits until it has focus, runs `keybind-find dump` and checks it with check.py. Prints a table; exits 1 if
 # any case failed or was skipped.
 # `harness.sh build` only builds (run gives that step the network; the cases run without one).
 set -u
@@ -209,13 +209,17 @@ demo() {
   fi
 }
 
-# focused: the focused window's id in this phase (X11: xdotool; niri: its IPC; sway: focused_con).
+# focused: the focused window's id in this phase (X11: xdotool; niri: its IPC; Hyprland: its activewindow's address,
+# `{}` when none; sway: focused_con).
 focused() {
   if [ -n "${DISPLAY:-}" ]; then
     xdotool getactivewindow 2>/dev/null
   elif [ -n "${NIRI_SOCKET:-}" ]; then
     niri msg -j focused-window 2>/dev/null |
       python3 -I -c 'import json,sys; w=json.load(sys.stdin); print(w["id"] if w else "")' 2>/dev/null
+  elif [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    hyprctl -j activewindow 2>/dev/null |
+      python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("address", ""))' 2>/dev/null
   else
     focused_con
   fi
@@ -383,6 +387,35 @@ n() {
     sleep 1
     dump_and_check "$name" "$providers" "$key" && demo "$name" "$key"
     niri msg action close-window --id "$now" >/dev/null 2>&1
+  fi
+  sleep 0.5
+}
+
+# h NAME "PROVIDERS" "PROVIDER|KEY|DESC" -- COMMAND...: a case under Hyprland (its phase), the program started through
+# Hyprland (`hyprctl dispatch`; 0.57's Lua form, the command a constant from `cases`), its focus read through
+# `hyprctl -j activewindow` as keybind-find reads it. Hyprland forks what it runs, so a window that never appears is
+# cleaned up as n's is: only the PROGRAM processes that weren't there before.
+h() {
+  local name=$1 providers=$2 key=$3
+  shift 4
+  wanted "$name" || return 0
+  command -v "$1" >/dev/null || { record "$name" "skip	$1 is not installed"; FAILED=1; return; }
+  local before old p; before=$(focused); old=" $(pgrep -x "$1" | tr '\n' ' ')"
+  hyprctl dispatch "hl.dsp.exec_cmd(\"$*\")" >/dev/null 2>&1
+  local now=""
+  for _ in $(seq 150); do
+    now=$(focused)
+    [ -n "$now" ] && [ "$now" != "$before" ] && break
+    now=""; sleep 0.1
+  done
+  if [ -z "$now" ]; then
+    record "$name" "FAIL	no window	$(tail -c 300 "$OUT/hyprland.log" | tr '\n\t' '  ')"
+    FAILED=1
+    for p in $(pgrep -x "$1"); do [[ "$old" == *" $p "* ]] || kill "$p" 2>/dev/null; done
+  else
+    sleep 1
+    dump_and_check "$name" "$providers" "$key"
+    hyprctl dispatch 'hl.dsp.window.close()' >/dev/null 2>&1
   fi
   sleep 0.5
 }
@@ -601,6 +634,80 @@ elif [ -n "$labwc_wanted" ]; then
   wait "$LABWC" 2>/dev/null
   pkill -9 -x labwc 2>/dev/null && { record labwc-stop "FAIL	a labwc survived the phase"; FAILED=1; }
   unset WAYLAND_DISPLAY LABWC_PID XDG_CURRENT_DESKTOP
+fi
+
+# --- Hyprland: nested in a headless labwc that renders on the GPU ----------------------------------------------------
+# Hyprland 0.57.0 (aquamarine 0.15.1) has no software renderer and no headless start: its buffers come only from a DRM
+# node. So it needs the host's GPU render node (tests/e2e/run passes it in when there is one; without one the phase is
+# skipped, a row says so, and the run doesn't fail for it), and it needs a parent compositor: with no seat its DRM
+# backend can't start, and its Wayland backend takes the render node from the parent's linux-dmabuf. labwc on the
+# render node offers that (headless sway offers too old an xdg_wm_base). Hyprland's own output is a headless one
+# (`hyprctl output create headless`); its nested window never maps on a parent with no screen. Its config is
+# tests/e2e/home/.config/hypr/hyprland.lua, checked first (`--verify-config`). A named phase: it runs when
+# `hyprland-phase` or a case named `hyprland…` is wanted. Each compositor is stopped as labwc is above: 5 s, then
+# killed; a survivor fails the run.
+hypr_wanted=""
+{ wanted hyprland-phase || [[ " ${CASES:-} " == *" hyprland"* ]]; } && hypr_wanted=1
+render=$(ls /dev/dri/renderD* 2>/dev/null | head -1)
+if [ -n "$hypr_wanted" ] && ! command -v Hyprland >/dev/null; then
+  record hyprland-phase "FAIL	Hyprland is not installed"
+  FAILED=1
+elif [ -n "$hypr_wanted" ] && [ -z "$render" ]; then
+  record hyprland-phase "skip	no GPU render node (/dev/dri/renderD*): Hyprland can't render here; tests/e2e/run passes one in from a host that has one"
+  # Its cases (cases, PHASE=hyprland) were named, not misspelt.
+  SEEN+="hyprland-foot hyprland-oracle "
+elif [ -n "$hypr_wanted" ] && ! Hyprland --verify-config >"$OUT/hyprland-verify.log" 2>&1; then
+  record hyprland-phase "FAIL	Hyprland rejects tests/e2e/home/.config/hypr/hyprland.lua	$(grep -v '^$' "$OUT/hyprland-verify.log" | tail -c 300 | tr '\n\t' '  ')"
+  FAILED=1
+elif [ -n "$hypr_wanted" ]; then
+  unset SWAYSOCK NIRI_SOCKET WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE
+  t0=$SECONDS
+  old=$(ls "$XDG_RUNTIME_DIR" 2>/dev/null | grep -E '^wayland-[0-9]+$')
+  WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE=$render labwc \
+    >"$OUT/hyprland-labwc.log" 2>&1 &
+  HOST=$!
+  host=""
+  for _ in $(seq 100); do
+    host=$(ls "$XDG_RUNTIME_DIR" 2>/dev/null | grep -E '^wayland-[0-9]+$' | grep -vxF "${old:-/}" | head -1)
+    [ -n "$host" ] && break
+    kill -0 "$HOST" 2>/dev/null || break
+    sleep 0.1
+  done
+  HYPR=""
+  [ -n "$host" ] && { WAYLAND_DISPLAY=$host Hyprland >"$OUT/hyprland.log" 2>&1 & HYPR=$!; }
+  # Up to 30 s for it to answer; `hyprctl -j instances` gives its signature and Wayland socket by its pid.
+  inst=""
+  for _ in $(seq 300); do
+    [ -n "$HYPR" ] && kill -0 "$HYPR" 2>/dev/null || break
+    inst=$(hyprctl -j instances 2>/dev/null | python3 -I -c 'import json,sys
+for i in json.load(sys.stdin):
+    if i["pid"] == int(sys.argv[1]): print(i["instance"], i["wl_socket"])' "$HYPR" 2>/dev/null)
+    [ -n "$inst" ] && HYPRLAND_INSTANCE_SIGNATURE=${inst% *} hyprctl version >/dev/null 2>&1 && break
+    inst=""; sleep 0.1
+  done
+  if [ -n "$inst" ]; then
+    export HYPRLAND_INSTANCE_SIGNATURE=${inst% *} WAYLAND_DISPLAY=${inst#* } XDG_CURRENT_DESKTOP=Hyprland
+    dbus-update-activation-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
+    if ! hyprctl output create headless E2E >"$OUT/hyprland-output.log" 2>&1; then
+      record hyprland-phase "FAIL	Hyprland made no output	$(tr '\n\t' '  ' < "$OUT/hyprland-output.log" | cut -c1-300)"
+      FAILED=1
+    else
+      record hyprland-phase "ok	$(Hyprland --version 2>&1 | head -1 | cut -d' ' -f1-2) on $WAYLAND_DISPLAY, up in $((SECONDS - t0)) s"
+      PHASE=hyprland . "$E/cases"
+    fi
+    hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1
+  else
+    record hyprland-phase "FAIL	hyprland didn't start	$(tail -c 300 "$OUT/hyprland.log" 2>/dev/null | tr '\n\t' '  ') $(tail -c 200 "$OUT/hyprland-labwc.log" | tr '\n\t' '  ')"
+    FAILED=1
+  fi
+  for p in $HYPR $HOST; do
+    kill "$p" 2>/dev/null
+    timeout 5 tail --pid="$p" -f /dev/null || kill -9 "$p" 2>/dev/null
+    wait "$p" 2>/dev/null
+  done
+  pkill -9 -x Hyprland 2>/dev/null && { record hyprland-stop "FAIL	a Hyprland survived the phase"; FAILED=1; }
+  pkill -9 -x labwc 2>/dev/null && { record hyprland-stop "FAIL	a labwc survived the phase"; FAILED=1; }
+  unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP
 fi
 
 # --- Names asked for that no case has ---------------------------------------------------------------------------
