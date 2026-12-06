@@ -3,6 +3,9 @@
 # fixture (tests/fixtures/herbstluftwm/list_keybinds.txt) use. The e2e key is bound last: the phase waits for it.
 hc() { herbstclient "$@"; }
 hc keyunbind --all
+# Focus new windows, as the stock autostart does (share/autostart:166 at v0.9.6; off by default, src/rules.h:96): a
+# case waits for its window to get focus, and a full run leaves windows that would keep it.
+hc rule focus=on
 hc keybind Mod4-Return spawn xterm
 hc keybind Mod4+Shift+Return spawn xterm -e zsh
 hc keybind Ctrl-Alt-Delete quit
