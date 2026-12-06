@@ -24,6 +24,7 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | sxhkd (bspwm, or any X11 window manager) | the hotkeys of your running sxhkd, from the config files it loaded, with each one's comment, `{a,b}` sequences expanded and chains as key sequences | none ([below](#sxhkd)) |
 | awesome | its keys from the running awesome over D-Bus (the hotkeys its own popup shows), with each key's description and group | none for the stock config; your `rc.lua` must `require("awful")` ([below](#awesome)) |
 | Openbox (alone, or under LXDE or LXQt) | the keybinds of the `rc.xml` Openbox loaded, each with its actions, chains as key sequences, grouped under the comments that head them | none ([below](#openbox)) |
+| herbstluftwm | the keys the running herbstluftwm has bound (`herbstclient list_keybinds`), each with its command | none ([below](#herbstluftwm)) |
 | any other X11 window manager (qtile, dwm, …) | the focused window, so every app below works; not the window manager's own keys, but sxhkd's when it runs | an EWMH window manager (it sets `_NET_ACTIVE_WINDOW`) |
 | niri | its binds from your `config.kdl` (following `include`), each with its `hotkey-overlay-title` or else its action, and the focused window from `niri msg` | none; niri's own binds are listed, not sent ([below](#niri)) |
 | labwc | the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them, grouped under the comments that head them | none; no focused window is read ([below](#labwc)) |
@@ -1061,6 +1062,23 @@ isn't followed. A file over 4 MiB or with elements nested deeper than 256 (libxm
 5000 keys and actions (each key of a chain, each action each time it is bound) the rest are left out, in one line. An action name
 Openbox doesn't know is listed, though Openbox binds nothing for it. A shifted symbol other than a letter (`W-exclam`)
 is listed as written, but Openbox binds its key unshifted while the pick sends Shift with it, so it may not fire.
+
+### herbstluftwm
+
+Under herbstluftwm, keybind-find asks the running herbstluftwm for its keybinds (`herbstclient list_keybinds`), so it
+lists what herbstluftwm has bound now, however your `autostart` bound it; the `autostart` itself is never read or run.
+Each key is listed with its command as text (`spawn xterm`, `use_index +1 --skip-visible`), under `herbstluftwm`;
+nothing is run. Modifiers show as `super` (`Mod4`, `Super`), `alt` (`Mod1`, `Alt`), `ctrl` and `shift`; a `Release-`
+key is listed as its key, since sending it presses and releases it. Left out, counted in one line: keys with a `Mod2`,
+`Mod3`, `Mod5` or `Lock` modifier (which can't be sent on X11), and an unknown modifier or key name.
+
+`keybind-find dump herbstluftwm` works whenever herbstluftwm runs on the display. Without `herbstclient`, without
+herbstluftwm running, or when it doesn't answer in 2 s, that is one line naming the cause and the list goes on without
+herbstluftwm's keys. Limits: an argument holding a space or a TAB reads as two words (herbstluftwm joins them with
+TABs, unescaped), and a key bound with an upper-case letter or a shifted symbol (`Mod4-X`, `Mod4-exclam`) is listed as
+written though herbstluftwm matches keys by their unshifted symbol, so it never fires there. A key bound both plain
+and as `Release-` is listed twice, and sending it runs both commands. Keys a `keymask` or `keys_inactive` rule turns
+off for the focused window are listed all the same, though they don't fire there.
 
 ### labwc
 

@@ -668,7 +668,7 @@ fn session_file_name(d: &str) -> &str {
     name.strip_suffix(".desktop").unwrap_or(name)
 }
 
-/// The window-manager provider for a session: only sway, Hyprland, niri, labwc, xmonad, KDE, Xfce, i3, GNOME, awesome and Openbox have one. Nothing falls back to
+/// The window-manager provider for a session: only sway, Hyprland, niri, labwc, xmonad, KDE, Xfce, i3, GNOME, awesome, Openbox and herbstluftwm have one. Nothing falls back to
 /// xmonad: a leftover `xmonad.keys` under i3 must not show.
 fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
     session.filter(|s| {
@@ -685,6 +685,7 @@ fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
                 | "gnome"
                 | "awesome"
                 | "openbox"
+                | "herbstluftwm"
         )
     })
 }
@@ -3891,8 +3892,18 @@ mod tests {
     fn which_sessions_have_a_provider() {
         // Each session with a window-manager provider names itself; a new one adds a row.
         let with = [
-            "sway", "hyprland", "niri", "labwc", "xmonad", "kde", "xfce", "i3", "gnome", "awesome",
+            "sway",
+            "hyprland",
+            "niri",
+            "labwc",
+            "xmonad",
+            "kde",
+            "xfce",
+            "i3",
+            "gnome",
+            "awesome",
             "openbox",
+            "herbstluftwm",
         ];
         assert_eq!(wm_provider(None), None);
         // Xfce's Wayland session is unknown: no xfwm4 keys on another compositor.
@@ -3937,6 +3948,12 @@ mod tests {
         assert_eq!(
             list("Openbox"),
             ["openbox", "espanso", "alacritty", "nvim", "sheets"]
+        );
+        // And herbstluftwm (its EWMH name, the `wmname` setting's default: `src/globals.h:7` at v0.9.6).
+        assert_eq!(wm_provider(Some("herbstluftwm")), Some("herbstluftwm"));
+        assert_eq!(
+            list("herbstluftwm"),
+            ["herbstluftwm", "espanso", "alacritty", "nvim", "sheets"]
         );
     }
 

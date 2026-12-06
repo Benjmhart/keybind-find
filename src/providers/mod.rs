@@ -14,6 +14,7 @@ mod gimp;
 mod gnome;
 mod gnome_terminal;
 mod helix;
+mod herbstluftwm;
 mod herdr;
 mod hyprland;
 mod i3;
@@ -127,6 +128,7 @@ pub const KNOWN: &[&str] = &[
     "inkscape",
     "libreoffice",
     "labwc",
+    "herbstluftwm",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -231,6 +233,7 @@ fn other(name: &str, ctx: &Context) -> anyhow::Result<Sheet> {
         "awesome" => awesome::sheet(ctx),
         "niri" => niri::sheet(ctx),
         "openbox" => openbox::sheet(ctx),
+        "herbstluftwm" => herbstluftwm::sheet(ctx),
         _ if let Some(sheet) = plugins::sheet(name, ctx) => sheet,
         _ => anyhow::bail!(
             "unknown provider {name:?}; known providers: {}",
