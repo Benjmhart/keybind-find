@@ -16,7 +16,7 @@ pub struct Desktop {
     name: &'static str,
     label: &'static str,
     schemas: &'static [(&'static str, &'static str)],
-    /// The key (in the first schema) listing the custom shortcuts' names; `None`: `dconf list` the directory.
+    /// The key listing the custom shortcuts' names (in whichever schema has it); `None`: `dconf list` the directory.
     list_key: Option<&'static str>,
     /// The relocatable schema each custom shortcut is read with, at `<dir><name>/`.
     custom: &'static str,
@@ -171,11 +171,12 @@ fn read(d: &Desktop, setup: impl Fn(&mut Command)) -> anyhow::Result<(Sheet, Vec
         if hung {
             break;
         }
-        // A name listed twice is one shortcut; Cinnamon's settings toggle `__dummy__` in to signal a change.
-        if names[..i].contains(name) {
+        // A name listed twice is one shortcut; `__dummy__` is none: Cinnamon's settings toggle it in to signal a
+        // change, and Cinnamon skips it (js/ui/keybindings.js).
+        if names[..i].contains(name) || name == "__dummy__" {
             continue;
         }
-        if name.is_empty() || name.contains('/') || name == "__dummy__" {
+        if name.is_empty() || name.contains('/') {
             left_out += 1;
             continue;
         }
@@ -411,7 +412,8 @@ mod tests {
             ]
         );
         assert_eq!(s.binds.len(), 1);
-        // The other schemas missing; `<Hyper>`, Above_Tab and the custom shortcut gsettings couldn't read counted.
+        // The other schemas (and the custom shortcuts' schema, for `custom-list`'s names) missing; `<Hyper>` and
+        // Above_Tab counted.
         assert_eq!(
             notes[0],
             "schema not installed: org.cinnamon.desktop.keybindings.wm, \
@@ -458,10 +460,10 @@ mod tests {
         );
         assert_eq!(s.binds["custom"][0].action, "gnome-terminal");
         assert_eq!(rows(&s, "cinnamon"), [("super+s", "show desklets")]);
-        // `__dummy__`, `a/b` and `''` counted; the repeat listed once; the one gsettings refused a note.
+        // `a/b` and `''` counted; `__dummy__` and the repeat skipped; the one gsettings refused a note.
         assert!(notes.iter().any(|n| n.contains("dconf: boom")), "{notes:?}");
         assert!(
-            notes.last().unwrap().starts_with("leaving out 3 shortcuts"),
+            notes.last().unwrap().starts_with("leaving out 2 shortcuts"),
             "{notes:?}"
         );
     }
@@ -655,6 +657,7 @@ mod tests {
             .status()
             .unwrap();
         assert!(ok.success());
+        std::fs::write(tmp.join("dconf-profile"), "").unwrap();
         let env = |backend: &'static str| {
             let (schemas, tmp) = (schemas.clone(), tmp.clone());
             move |c: &mut Command| {
@@ -664,7 +667,9 @@ mod tests {
                     .env("XDG_CONFIG_HOME", tmp.join("config"))
                     .env("XDG_DATA_HOME", tmp.join("data"))
                     .env("XDG_DATA_DIRS", tmp.join("dirs"))
-                    .env("XDG_RUNTIME_DIR", tmp.join("run"));
+                    .env("XDG_RUNTIME_DIR", tmp.join("run"))
+                    // An empty dconf profile: no system database of the host's under MATE's custom shortcuts.
+                    .env("DCONF_PROFILE", tmp.join("dconf-profile"));
             }
         };
         let (s, notes) = read(&CINNAMON, env("memory")).unwrap();

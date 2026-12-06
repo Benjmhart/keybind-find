@@ -236,6 +236,9 @@ print("qutebrowser:%d, no comma l" % sum(map(len, s["binds"].values())))' \
   d gnome  gnome "gnome|super+q|close"  -- gsettings set org.gnome.desktop.wm.keybindings close "['<Super>q']"
   d cinnamon cinnamon "cinnamon|super+q|close" -- gsettings set org.cinnamon.desktop.keybindings.wm close "['<Super>q']"
   d mate   mate  "mate|super+q|close"   -- gsettings set org.mate.Marco.window-keybindings close '<Super>q'
+  # A custom shortcut each, so the oracle cases below can't pass on the defaults alone if setting one fails.
+  d cinnamon-custom cinnamon "cinnamon|super+F9|xterm" -- sh -c "gsettings set org.cinnamon.desktop.keybindings custom-list \"['custom0']\" && gsettings set org.cinnamon.desktop.keybindings.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/ binding \"['<Super>F9']\" && gsettings set org.cinnamon.desktop.keybindings.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/ command xterm"
+  d mate-custom mate "mate|super+F9|xterm" -- sh -c "gsettings set org.mate.control-center.keybinding:/org/mate/desktop/keybindings/custom0/ binding '<Mod4>F9' && gsettings set org.mate.control-center.keybinding:/org/mate/desktop/keybindings/custom0/ action xterm"
   # Each desktop's settings as its own libraries read them (GIO, GTK 3: tests/e2e/oracle-gsettings.py), every key of
   # its schemas and one custom shortcut each, against `dump cinnamon` / `dump mate`.
   if wanted cinnamon-oracle; then
