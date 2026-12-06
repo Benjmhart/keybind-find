@@ -1084,7 +1084,7 @@ as `super`, `A`/`Mod1` as `alt`, `C` as `ctrl`, `S` as `shift` and `M`/`Mod5` as
 (`Super-x`) are not modifiers to labwc, so such a key binds nothing. Key names ignore case (`W-RETURN` is
 `super+Return`). Left out, counted in one line: a key labwc rejects (an unknown modifier or key name), a key
 keybind-find has no name for (a character with no keysym name, such as `W-中`, which labwc binds), a keybind with
-several keys (`W-a-b`, which labwc fires on any of them) or with modifiers and no key, and an `H`/`Mod3` modifier,
+several keys (`W-a-b`, which labwc fires on any of them) or with no key, and an `H`/`Mod3` modifier,
 which wtype can't send.
 
 Limits: labwc has no command or IPC that prints its keybinds, so the list is not checked against a report of labwc's

@@ -420,7 +420,7 @@ elif [ "$PHASE" = labwc ]; then
   # keybind-find picks the own key and sends it with wtype; labwc runs it, which leaves its mark.
   if wanted labwc-send; then
     rm -f "$XDG_RUNTIME_DIR/labwc-sent"
-    KEYBIND_FIND_PICKER='grep -m1 e2e' timeout 30 "$KBF" >"$OUT/labwc-send.out" 2>"$OUT/labwc-send.err"
+    KEYBIND_FIND_PICKER="grep -m1 'e2e quit'" timeout 30 "$KBF" >"$OUT/labwc-send.out" 2>"$OUT/labwc-send.err"
     for _ in $(seq 50); do [ -s "$XDG_RUNTIME_DIR/labwc-sent" ] && break; sleep 0.1; done
     if grep -qx 'e2e quit' "$XDG_RUNTIME_DIR/labwc-sent" 2>/dev/null; then
       record labwc-send "ok	super+shift+x sent with wtype, and labwc ran its action"

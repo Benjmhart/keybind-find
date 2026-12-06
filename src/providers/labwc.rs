@@ -149,6 +149,7 @@ fn lookup(env: Env, notes: &mut Vec<String>) -> Option<Element> {
 /// its category and action descriptions. `bound`: it has an action labwc parsed (`parse_action` gave one), so it is
 /// kept by `deduplicate_key_bindings`; an action named `""` or unknown is parsed and later dropped (`validate`), so it
 /// is bound with no description.
+#[derive(Clone)]
 struct Key {
     mods: u8,
     syms: Vec<String>,
@@ -187,7 +188,7 @@ impl LeftOut {
                 self.several,
                 "with several keys (labwc fires on any of them)",
             ),
-            (self.no_key, "with modifiers and no key"),
+            (self.no_key, "with no key"),
             (
                 self.unsendable,
                 "with an H or Mod3 modifier (wtype can't send it)",
@@ -226,7 +227,7 @@ fn to_sheet(
                 if let Some(load) = defaults.take() {
                     pinned = load()?;
                 }
-                keys.extend(pinned.iter().map(Key::copy));
+                keys.extend(pinned.iter().cloned());
             }
         }
     }
@@ -260,18 +261,6 @@ fn to_sheet(
         });
     }
     Ok((sheet, left))
-}
-
-impl Key {
-    fn copy(&self) -> Key {
-        Key {
-            mods: self.mods,
-            syms: self.syms.clone(),
-            category: self.category.clone(),
-            actions: self.actions.clone(),
-            bound: self.bound,
-        }
-    }
 }
 
 /// `k` in keybind-find's notation; `None` (counted) for a key it can't name or send.
@@ -441,12 +430,13 @@ fn action(a: &Element) -> Option<Option<String>> {
     Some(Some(describe(&name, args)))
 }
 
-/// `Name`, then ` arg=value` per argument; `command` (Execute's) as its value alone.
+/// `Name`, then ` arg=value` per argument; `command` (Execute's, or its alias `execute`, `action.c:307`) as its value
+/// alone.
 fn describe(name: &str, args: impl Iterator<Item = (String, String)>) -> String {
     let mut out = name.to_string();
     for (n, v) in args {
         let v = collapse(&v);
-        if n.eq_ignore_ascii_case("command") {
+        if n.eq_ignore_ascii_case("command") || n.eq_ignore_ascii_case("execute") {
             out.push_str(&format!(" {v}"));
         } else {
             out.push_str(&format!(" {n}={v}"));
@@ -539,7 +529,13 @@ fn table() -> &'static Table {
 /// pair (`kana_A`, `kana_a`) are taken as one.
 fn keysym(name: &str) -> Option<String> {
     let t = table();
-    let hex = |s: &str| u32::from_str_radix(s, 16).ok();
+    // Hex digits only, as libxkbcommon: `from_str_radix` would also take a leading `+`.
+    let hex = |s: &str| {
+        s.bytes()
+            .all(|b| b.is_ascii_hexdigit())
+            .then(|| u32::from_str_radix(s, 16).ok())
+            .flatten()
+    };
     let mut chars = name.chars();
     let v = match (
         t.by_lower.get(&name.to_ascii_lowercase()),
@@ -908,6 +904,8 @@ mod tests {
             <keybind key="W-h"><action name="MoveTo" x="1"><y>2</y><query><identifier>x</identifier></query></action></keybind>
             <keybind key="W-i"><action name="Close"/><action name="Raise"/></keybind>
             <keybind key="W-j"><action><name>Lower</name></action></keybind>
+            <keybind key="W-k"><action name="Execute" execute="foot"/></keybind>
+            <keybind key="W-l"><action name="None"/><action name="Raise"/></keybind>
         "#);
         assert_eq!(
             rows(&sheet),
@@ -918,6 +916,8 @@ mod tests {
                 row("labwc", "super+h", "MoveTo x=1 y=2"),
                 row("labwc", "super+i", "Close; Raise"),
                 row("labwc", "super+j", "Lower"),
+                row("labwc", "super+k", "Execute foot"),
+                row("labwc", "super+l", "Raise"),
             ]
         );
     }
@@ -999,6 +999,13 @@ mod tests {
             keys_in(&sheet, "Launch things"),
             ["super+b", "super+d", "super+e"]
         );
+        // A second `<keyboard>` starts again under `labwc`.
+        let (sheet, _) = binds(
+            r#"<labwc_config><keyboard><!-- A --><keybind key="W-a"><action name="Close"/></keybind></keyboard>
+               <keyboard><keybind key="W-b"><action name="Close"/></keybind></keyboard></labwc_config>"#,
+        );
+        assert_eq!(keys_in(&sheet, "A"), ["super+a"]);
+        assert_eq!(keys_in(&sheet, "labwc"), ["super+b"]);
     }
 
     #[test]
@@ -1079,6 +1086,8 @@ mod tests {
             "W-Uzz",
             "W-0x0",
             "W-0x",
+            "W-U+41",
+            "W-0x+61",
             "W-\u{fdd0}",
         ] {
             assert_eq!(k(key), None, "{key}");
@@ -1122,7 +1131,7 @@ mod tests {
             Some(
                 "leaving out: 2 with an unknown modifier or key name (labwc binds nothing), 1 with a key \
                  keybind-find has no name for (labwc binds it), 1 with several keys \
-                 (labwc fires on any of them), 1 with modifiers and no key, 1 with an H or Mod3 modifier (wtype \
+                 (labwc fires on any of them), 1 with no key, 1 with an H or Mod3 modifier (wtype \
                  can't send it)"
             )
         );
