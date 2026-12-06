@@ -3,7 +3,7 @@
 # starts the program for real (X11: Xvfb + i3, then awesome, then Openbox; Wayland: headless sway, then niri, labwc
 # and Hyprland), waits until it has focus, runs `keybind-find dump` and checks it with check.py. Prints a table; exits 1 if
 # any case failed or was skipped (but a run naming no cases skips the hyprland phase without failing on a host with no
-# GPU render node).
+# GPU render node it can use).
 # `harness.sh build` only builds (run gives that step the network; the cases run without one).
 set -u
 E=/src/tests/e2e
@@ -643,7 +643,8 @@ fi
 # --- Hyprland: nested in a headless labwc that renders on the GPU ----------------------------------------------------
 # Hyprland 0.57.0 (aquamarine 0.15.1) has no software renderer and no headless start: its buffers come only from a DRM
 # node. So it needs the host's GPU render node (tests/e2e/run passes it in when there is one; without one the phase is
-# skipped with a row saying so, which fails the run only when the phase or its cases were named), and it needs a parent
+# skipped with a row saying so, which fails the run only when the phase or its cases were named; so is a node labwc
+# can't render on), and it needs a parent
 # compositor: with no seat its DRM backend can't start, and its Wayland backend takes the render node from the
 # parent's linux-dmabuf. labwc on the render node offers that (headless sway offers too old an xdg_wm_base). Only this
 # phase renders on the GPU (the harness exports LIBGL_ALWAYS_SOFTWARE for the others). Hyprland's own output is a
@@ -704,6 +705,10 @@ for i in json.load(sys.stdin):
       PHASE=hyprland . "$E/cases"
     fi
     hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1
+  elif [ -z "$host" ]; then
+    # labwc can't render on this node (a driver the image's Mesa lacks, e.g. NVIDIA's own): skipped as with no node.
+    record hyprland-phase "skip	labwc can't render on $render, so Hyprland can't run here	$(tail -c 200 "$OUT/hyprland-labwc.log" | tr '\n\t' '  ')"
+    [ -n "${CASES:-}" ] && FAILED=1
   else
     record hyprland-phase "FAIL	hyprland didn't start on $render	$(tail -c 300 "$OUT/hyprland.log" 2>/dev/null | tr '\n\t' '  ') $(tail -c 200 "$OUT/hyprland-labwc.log" | tr '\n\t' '  ')"
     FAILED=1

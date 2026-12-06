@@ -1102,8 +1102,13 @@ def self_test():
     for k in ("super+mouse:272", "super+code:10", "submap=resize\tcatchall", "super+long_press:l",
               "submap=e2e grab\tEscape"):
         assert [p for p, *_ in hyk if fnmatch.fnmatchcase(k, p)], k
-    for k in ("super+Return", "submap=resize\th", "super+shift+exclam", "ctrl+alt+Delete", "!line:bind"):
+    for k in ("super+Return", "submap=resize\th", "super+shift+exclam", "ctrl+alt+Delete"):
         assert not [p for p, *_ in hyk if fnmatch.fnmatchcase(k, p)], k
+    # A block that no longer parses (here a modmask printed as names) fails, though its text holds `keycode:` and `*code:*`
+    # matches it: compare never counts a `!line:` key as known.
+    bad = hyprland_report(blk("mouse", "SUPER", "", "Return", "10"))
+    assert len(bad) == 1 and fnmatch.fnmatchcase(next(iter(bad)), "*code:*"), bad
+    assert compare(bad, set(), hyk)[0] == sorted(bad), bad
     print("oracle.py: self-test ok")
     return 0
 
