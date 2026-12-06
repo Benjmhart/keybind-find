@@ -422,10 +422,8 @@ mod tests {
 
     #[test]
     fn cinnamon_custom_shortcuts() {
-        let list = format!(
-            "org.cinnamon.desktop.keybindings custom-list ['custom0', 'custom1', '__dummy__', 'a/b', '', 'custom0', \
-             'gone']\norg.cinnamon.desktop.keybindings show-desklets ['<Super>s']"
-        );
+        let list = "org.cinnamon.desktop.keybindings custom-list ['custom0', 'custom1', '__dummy__', 'a/b', '', \
+                    'custom0', 'gone']\norg.cinnamon.desktop.keybindings show-desklets ['<Super>s']";
         let custom = |name: &str, binding: &str, command: &str| {
             format!(
                 "echo \"{CC} binding {binding}\"; echo \"{CC} command '{command}'\"; echo \"{CC} name '{name}'\";;"
