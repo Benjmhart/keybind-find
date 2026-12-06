@@ -6,6 +6,7 @@ use crate::sheet::{Sheet, Source};
 mod alacritty;
 mod alacritty_defaults;
 mod awesome;
+mod cinnamon;
 mod emacs;
 mod espanso;
 mod foot;
@@ -129,6 +130,8 @@ pub const KNOWN: &[&str] = &[
     "libreoffice",
     "labwc",
     "herbstluftwm",
+    "cinnamon",
+    "mate",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -215,6 +218,8 @@ fn other(name: &str, ctx: &Context) -> anyhow::Result<Sheet> {
         "kde" => kde::sheet(ctx),
         "xfce" => xfce::sheet(),
         "gnome" => gnome::sheet(),
+        "cinnamon" => cinnamon::sheet(cinnamon::CINNAMON),
+        "mate" => cinnamon::sheet(cinnamon::MATE),
         "gnome-terminal" => gnome_terminal::sheet(),
         "i3" => i3::sheet(ctx),
         "espanso" => espanso::sheet(ctx),

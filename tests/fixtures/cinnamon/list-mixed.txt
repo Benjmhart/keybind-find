@@ -1,0 +1,13 @@
+org.cinnamon.desktop.keybindings custom-list ['custom0']
+org.cinnamon.desktop.keybindings empty @as []
+org.cinnamon.desktop.keybindings blank ['']
+org.cinnamon.desktop.keybindings off 'disabled'
+org.cinnamon.desktop.keybindings hyper ['<Hyper>h']
+org.cinnamon.desktop.keybindings above-tab ['<Alt>Above_Tab']
+org.cinnamon.desktop.keybindings mod4 '<Mod4>t'
+org.cinnamon.desktop.keybindings quoted "<Super>'"
+org.cinnamon.desktop.keybindings twice ['<Super>F1', '<Primary><Alt>F1']
+org.cinnamon.desktop.keybindings run-command-3 '<Mod4>3'
+org.cinnamon.desktop.keybindings step uint32 6
+org.cinnamon.desktop.keybindings flag true
+org.cinnamon.desktop.keybindings.child other ['<Super>z']

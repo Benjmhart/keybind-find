@@ -309,7 +309,7 @@ fn read(setup: impl Fn(&mut Command)) -> anyhow::Result<(Sheet, Vec<String>)> {
 
 /// An accelerator as a key: `Some(Some(key))`, `Some(None)` for none set (`''`, `disabled`), `None` when it can't be
 /// listed (mutter's `Above_Tab`, or anything `gtk_accel` refuses).
-fn accel_key(accel: &str) -> Option<Option<String>> {
+pub(crate) fn accel_key(accel: &str) -> Option<Option<String>> {
     if accel.is_empty() || accel == "disabled" {
         return Some(None);
     }

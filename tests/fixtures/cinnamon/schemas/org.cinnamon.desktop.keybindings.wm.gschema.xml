@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema path="/org/cinnamon/desktop/keybindings/wm/" id="org.cinnamon.desktop.keybindings.wm">
+
+    <key type="as" name="switch-to-workspace-left">
+      <default><![CDATA[['<Control><Alt>Left']]]></default>
+      <summary>Switch to workspace left</summary>
+    </key>
+    <key type="as" name="switch-group">
+      <default><![CDATA[['<Alt>Above_Tab']]]></default>
+      <summary>Switch windows of an application</summary>
+    </key>
+    <key type="as" name="toggle-fullscreen">
+      <default>[]</default>
+      <summary>Toggle fullscreen mode</summary>
+    </key>
+    <key type="as" name="unmaximize">
+      <default><![CDATA[['<Alt>F5']]]></default>
+      <summary>Restore window</summary>
+    </key>
+    <key type="as" name="close">
+      <default><![CDATA[['<Alt>F4']]]></default>
+      <summary>Close window</summary>
+    </key>
+
+  </schema>
+</schemalist>

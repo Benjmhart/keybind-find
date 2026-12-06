@@ -1,0 +1,49 @@
+<schemalist>
+
+  <schema id="org.mate.Marco.global-keybindings" path="/org/mate/marco/global-keybindings/">
+    <key name="run-command-1" type="s">
+      <default>'disabled'</default>
+      <summary>Run a defined command</summary>
+      <description>The keybinding that runs the correspondingly-numbered command in /apps/marco/keybinding_commands The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+    <key name="switch-to-workspace-left" type="s">
+      <default>'&lt;Control&gt;&lt;Alt&gt;Left'</default>
+      <summary>Switch to workspace on the left of the current workspace</summary>
+      <description>The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+    <key name="panel-run-dialog" type="s">
+      <default>'&lt;Alt&gt;F2'</default>
+      <summary>Show the panel's "Run Application" dialog box</summary>
+      <description>The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+    <key name="run-command-terminal" type="s">
+      <default>'disabled'</default>
+      <summary>Run a terminal</summary>
+      <description>The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+  </schema>
+
+  <schema id="org.mate.Marco.window-keybindings" path="/org/mate/marco/window-keybindings/">
+    <key name="activate-window-menu" type="s">
+      <default>'&lt;Alt&gt;space'</default>
+      <summary>Activate the window menu</summary>
+      <description>The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+    <key name="toggle-maximized" type="s">
+      <default>'&lt;Alt&gt;F10'</default>
+      <summary>Toggle maximization state</summary>
+      <description>The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+    <key name="close" type="s">
+      <default>'&lt;Alt&gt;F4'</default>
+      <summary>Close window</summary>
+      <description>The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+    <key name="begin-move" type="s">
+      <default>'&lt;Alt&gt;F7'</default>
+      <summary>Move window</summary>
+      <description>The format looks like "&lt;Control&gt;a" or "&lt;Shift&gt;&lt;Alt&gt;F1". The parser is fairly liberal and allows lower or upper case, and also abbreviations such as "&lt;Ctl&gt;" and "&lt;Ctrl&gt;". If you set the option to the special string "disabled", then there will be no keybinding for this action.</description>
+    </key>
+  </schema>
+
+</schemalist>

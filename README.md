@@ -20,6 +20,8 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | KDE Plasma | its global shortcuts (`kglobalshortcutsrc`) and the launch shortcuts of `.desktop` files, and the focused window (on Wayland from `kdotool`) | on Wayland, `kdotool`; picks there are sent through the desktop's portal, after one approval ([below](#kde-plasma)) |
 | i3 | the bindings of the config i3 has loaded (`i3-msg -t get_config`; from 4.20, includes followed and variables replaced by i3) | none ([below](#i3)) |
 | Xfce | xfwm4's window shortcuts and your application shortcuts, from `xfconf-query` (X11) | `xfconf-query` ([below](#xfce)) |
+| Cinnamon | its window, desktop and media-key shortcuts and your custom shortcuts, from `gsettings` (X11) | `gsettings` ([below](#cinnamon-and-mate)) |
+| MATE | Marco's window shortcuts, the media keys and your custom shortcuts, from `gsettings` (X11) | `gsettings`; `dconf` for your custom shortcuts ([below](#cinnamon-and-mate)) |
 | GNOME | its window, shell, mutter and media-key shortcuts, your custom shortcuts and the overlay key, from `gsettings`; on X11 also the focused window | `gsettings`; on Wayland picks are sent through the desktop's portal, after one approval, and the list opens in fzf ([below](#gnome)) |
 | sxhkd (bspwm, or any X11 window manager) | the hotkeys of your running sxhkd, from the config files it loaded, with each one's comment, `{a,b}` sequences expanded and chains as key sequences | none ([below](#sxhkd)) |
 | awesome | its keys from the running awesome over D-Bus (the hotkeys its own popup shows), with each key's description and group | none for the stock config; your `rc.lua` must `require("awful")` ([below](#awesome)) |
@@ -1174,6 +1176,26 @@ approval. Keys are looked up in your layout as [on KDE](#kde-plasma). `--print` 
 (fuzzel needs layer-shell, which Mutter lacks), with key search off as on any Wayland; without fzf or alacritty it
 falls back to fuzzel, with one line saying to install them or set `[picker]` ([docs/picker.md](docs/picker.md)).
 
+### Cinnamon and MATE
+
+On Cinnamon and MATE (X11: `XDG_CURRENT_DESKTOP` `X-Cinnamon` or `MATE`, or their window managers Muffin and Marco),
+keybind-find lists the desktop's shortcuts from `gsettings list-recursively`, read as [GNOME's](#gnome) are. Cinnamon:
+`org.cinnamon.desktop.keybindings.wm` under `window manager`, `org.cinnamon.desktop.keybindings.media-keys` under
+`media keys` and `org.cinnamon.desktop.keybindings` itself (Looking Glass, desklets, the magnifier) under `cinnamon`,
+the schemas its Keyboard settings show. MATE: Marco's `org.mate.Marco.global-keybindings` and
+`org.mate.Marco.window-keybindings` under `window manager` (`run-command-3` is listed as `run command 3`; the command
+it runs isn't read) and `org.mate.SettingsDaemon.plugins.media-keys` under `media keys`. Each shortcut is described by
+its key's name; a key can have several.
+
+Your custom shortcuts are under `custom`, each by its name (else its command, which is never run). Cinnamon's are the
+names its `custom-list` setting holds; MATE keeps no list, so keybind-find asks `dconf list
+/org/mate/desktop/keybindings/` for them, as MATE's settings daemon does: without `dconf` (`dconf-cli` on Debian),
+or when it prints nothing, MATE's custom shortcuts aren't listed, with one line saying so, and the rest still is. A
+schema that isn't installed is named in one line and the others are still listed; Muffin's `Above_Tab` and a shortcut
+keybind-find can't send (as for [Xfce](#xfce)) are left out, counted in that line. Without `gsettings`, that is one
+line and the list goes on without the desktop's keys. The focused window is read as on any X11 window manager.
+Cinnamon's Wayland session is not recognised.
+
 ## Install
 
 First, the programs keybind-find runs. They aren't built into it, and only the Nix package brings them along:
@@ -1302,7 +1324,8 @@ looked up) and `mismatch` (true when the line is red).
 | `niri` | niri: the focused window (`niri msg`) | `niri` | `niri` |
 | `labwc` | labwc: its version (else the newest defaults) | `labwc` | `labwc` |
 | `xfconf-query` | Xfce: its keyboard shortcuts | `xfconf` | `xfconf` |
-| `gsettings` | GNOME and GNOME Terminal: their shortcuts | `glib2` | `libglib2.0-bin` |
+| `gsettings` | GNOME, Cinnamon, MATE and GNOME Terminal: their shortcuts | `glib2` | `libglib2.0-bin` |
+| `dconf` | MATE: your custom shortcuts | `dconf` | `dconf-cli` |
 | `hx` or `helix` | helix: its version (else the newest defaults) | `helix` | `hx` |
 | `xfce4-terminal` | Xfce Terminal: its version (else the newest defaults) | `xfce4-terminal` | `xfce4-terminal` |
 | `kdotool` | KDE Plasma 6 on Wayland: the focused window | AUR `kdotool`, or `cargo install kdotool` | not packaged: `cargo install kdotool` |

@@ -48,6 +48,11 @@ RUN pacman -S --noconfirm --needed labwc && pacman -Scc --noconfirm
 RUN pacman -S --noconfirm --needed hyprland && pacman -Scc --noconfirm
 # herbstluftwm (0.9.6 at the snapshot) for the herbstluftwm phase.
 RUN pacman -S --noconfirm --needed herbstluftwm && pacman -Scc --noconfirm
+# Cinnamon's keybinding schemas (cinnamon-desktop 6.6.2 at the snapshot) for the cinnamon cases: the schemas only, no
+# Cinnamon session (it can't run here). dconf keeps what the cases set (mate's custom shortcuts are listed from it).
+RUN pacman -S --noconfirm --needed cinnamon-desktop dconf && pacman -Scc --noconfirm
+# MATE's (marco 1.29.0, mate-settings-daemon 1.28.0, mate-control-center 1.28.2 at the snapshot) for the mate cases.
+RUN pacman -S --noconfirm --needed marco mate-settings-daemon mate-control-center && pacman -Scc --noconfirm
 # sway ships with cap_sys_nice, which a container's capability set doesn't allow: its exec fails with EPERM.
 RUN setcap -r /usr/bin/sway
 # zellij 0.46.0, newer than the snapshot (which has 0.45.1): its keybinding presets are what keybind-find reads now; 0.45

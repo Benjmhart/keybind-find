@@ -94,12 +94,23 @@ that provider's sheet: one of
 .BR kakoune ,
 .BR openbox ,
 .BR herbstluftwm ,
+.BR cinnamon ,
+.BR mate ,
 .BR labwc ,
 .BR qutebrowser ,
 .BR gimp ,
 .BR inkscape ,
 .BR libreoffice ,
 .BR vimium .
+The
+.B cinnamon
+and
+.B mate
+sheets are read with
+.BR gsettings (1);
+MATE's custom shortcuts are found with
+.BR dconf (1)
+.RB ( "dconf list /org/mate/desktop/keybindings/" ).
 A sheet whose keys include defaults built in for one version of the program has a
 .B source
 object: the built-in version
@@ -273,7 +284,9 @@ A usage error: unknown arguments, or arguments that aren't UTF-8.
 .BR xdotool (1),
 .BR wtype (1),
 .BR xmonad (1),
-.BR sway (1)
+.BR sway (1),
+.BR gsettings (1),
+.BR dconf (1)
 .PP
 The README and
 .I docs/
