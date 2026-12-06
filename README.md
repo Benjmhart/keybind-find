@@ -1066,7 +1066,8 @@ environment: `labwc/rc.xml` under each `:`-entry of `$XDG_CONFIG_HOME` (or `~/.c
 it is read, as in labwc: a missing, unreadable or empty file is passed over, but if the chosen one doesn't load
 (malformed XML, over 4 MiB, not a regular file) keybind-find lists labwc's built-in keys with one line naming the file,
 as labwc runs on them. A root other than `<labwc_config>` or `<openbox_config>` matches nothing, so the built-in keys
-again. labwc's `-C`/`--config-dir` and `--merge-config` aren't visible to keybind-find, so a config read that way isn't.
+again. labwc's `-c`/`--config`, `-C`/`--config-dir` and `--merge-config` aren't visible to keybind-find, so a config read
+that way isn't.
 `keybind-find dump labwc` works without labwc running.
 
 labwc's 16 built-in keys (`Alt+Tab`, `Super+Return`, the `Super`+arrow snaps, the volume and brightness keys, …) are
@@ -1081,7 +1082,8 @@ grouped under the last comment before them inside their `<keyboard>`, else `labw
 Keys are labwc's: one chord, no chains. Modifiers are labwc's short names only, as labwc takes them: `W`/`Mod4` show
 as `super`, `A`/`Mod1` as `alt`, `C` as `ctrl`, `S` as `shift` and `M`/`Mod5` as `mod5`; Openbox's long names
 (`Super-x`) are not modifiers to labwc, so such a key binds nothing. Key names ignore case (`W-RETURN` is
-`super+Return`). Left out, counted in one line: a key labwc rejects (an unknown modifier or key name), a keybind with
+`super+Return`). Left out, counted in one line: a key labwc rejects (an unknown modifier or key name), a key
+keybind-find has no name for (a character with no keysym name, such as `W-中`, which labwc binds), a keybind with
 several keys (`W-a-b`, which labwc fires on any of them) or with modifiers and no key, and an `H`/`Mod3` modifier,
 which wtype can't send.
 
@@ -1089,8 +1091,11 @@ Limits: labwc has no command or IPC that prints its keybinds, so the list is not
 own (the e2e test checks one key of its test config and one built-in key, and that a pick sent with `wtype` reaches
 labwc). labwc has no window query either, so no focused window is read and no app's keys are listed under labwc, only
 labwc's, espanso's and the global sheets. The file is read as it is now: an edit labwc hasn't loaded yet
-(`labwc --reconfigure`) is listed early. The XML is read strictly, by the same reader as Openbox's. An action name labwc
-doesn't know, or one missing a required argument, is listed, though labwc drops it.
+(`labwc --reconfigure`) is listed early. The XML is read strictly, by the same reader as Openbox's: a file whose text
+isn't UTF-8 (labwc honours a declared `encoding`) or with an internal DTD (`<!DOCTYPE … [ … ]>`), both of which labwc
+reads, lists labwc's built-in keys with a note, and keybinds under a `<labwc_config>` nested in an `<openbox_config>` (or
+the other way round) aren't found. An action name labwc doesn't know, or one missing a required argument, is listed,
+though labwc drops it.
 
 ### sxhkd
 

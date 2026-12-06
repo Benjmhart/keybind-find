@@ -72,7 +72,7 @@ fn read(
     let mut notes = Vec::new();
     let root = lookup(env, &mut notes);
     let mut source = None;
-    let (sheet, left) = to_sheet(root.as_ref(), || {
+    let (sheet, left) = to_sheet(root, || {
         let (keys, note, s) = pinned_keys(setup)?;
         notes.extend(note);
         source = Some(s);
@@ -166,6 +166,7 @@ enum Item {
 #[derive(Debug, Default, PartialEq)]
 struct LeftOut {
     unknown: usize,
+    unnamed: usize,
     several: usize,
     no_key: usize,
     unsendable: usize,
@@ -177,6 +178,10 @@ impl LeftOut {
             (
                 self.unknown,
                 "with an unknown modifier or key name (labwc binds nothing)",
+            ),
+            (
+                self.unnamed,
+                "with a key keybind-find has no name for (labwc binds it)",
             ),
             (
                 self.several,
@@ -201,11 +206,13 @@ impl LeftOut {
 /// Then a chord bound again replaces the earlier binding and one with no action is dropped
 /// (`deduplicate_key_bindings`, `rcxml.c:1716-1750`).
 fn to_sheet(
-    root: Option<&Element>,
+    root: Option<Element>,
     defaults: impl FnOnce() -> anyhow::Result<Vec<Key>>,
 ) -> anyhow::Result<(Sheet, LeftOut)> {
     let mut left = LeftOut::default();
-    let mut items = root.map(|r| walk(r, &mut left)).unwrap_or_default();
+    let mut items = root
+        .map(|r| walk(&expand(r), &mut left))
+        .unwrap_or_default();
     if items.is_empty() {
         items.push(Item::Defaults);
     }
@@ -289,9 +296,9 @@ fn listed(k: &Key, left: &mut LeftOut) -> Option<String> {
             }
         }
     }
-    // A code point with no keysym name: labwc binds it, keybind-find can't send it.
-    if sym.starts_with("U+") {
-        left.unknown += 1;
+    // A keysym with no name (`keysym`'s `U+`/`0x` marks): labwc binds it, keybind-find can't send it.
+    if sym.starts_with("U+") || sym.starts_with("0x") {
+        left.unnamed += 1;
         return None;
     }
     Some(chord(&mods, sym))
@@ -345,26 +352,71 @@ fn walk(root: &Element, left: &mut LeftOut) -> Vec<Item> {
     items
 }
 
-/// Whether `e` is a leaf as labwc sees it (`lab_xml_node_is_leaf`) once its attributes are child elements
-/// (`lab_xml_expand_dotted_attributes`, `src/common/xml.c`): no attributes and no element children.
-fn leaf(e: &Element) -> bool {
-    e.attrs.is_empty() && e.elements().next().is_none()
+/// `lab_xml_expand_dotted_attributes` (`src/common/xml.c:94-133`), which labwc runs on the root before reading it
+/// (`rcxml.c:1487`): every attribute becomes a child element ahead of the element's own children, `a.b.c="x"` as
+/// `<c><b><a>x</a></b></c>` and `key="x"` as `<key>x</key>`; one whose path starts as the previous one's is merged into
+/// it (`merge_two_trees`), so `name.action="Close"` is `<action><name>Close</name></action>`.
+fn expand(mut e: Element) -> Element {
+    let mut trees: Vec<Node> = Vec::new();
+    for (name, value) in std::mem::take(&mut e.attrs) {
+        // `create_attribute_tree`: the parts, outermost first, empty ones skipped.
+        let path: Vec<&str> = name.rsplit('.').filter(|p| !p.is_empty()).collect();
+        let Some((first, rest)) = path.split_first() else {
+            continue;
+        };
+        match trees.last_mut() {
+            Some(Node::Element(prev)) if prev.name.eq_ignore_ascii_case(first) => {
+                graft(prev, rest, value)
+            }
+            _ => trees.push(chain(&path, value)),
+        }
+    }
+    trees.append(&mut e.children);
+    e.children = trees
+        .into_iter()
+        .map(|c| match c {
+            Node::Element(c) => Node::Element(expand(c)),
+            c => c,
+        })
+        .collect();
+    e
 }
 
-/// `lab_xml_get_string`: the last leaf child named `key` (any case), an attribute counting as a child before the
-/// element's own children.
+/// `merge_two_trees`: down `t`'s last children while they are named as `path` goes on, then the rest of `path` there.
+fn graft(t: &mut Element, path: &[&str], value: String) {
+    if let (Some((name, more)), Some(Node::Element(c))) =
+        (path.split_first(), t.children.last_mut())
+    {
+        if c.name.eq_ignore_ascii_case(name) {
+            return graft(c, more, value);
+        }
+    }
+    t.children.push(chain(path, value));
+}
+
+/// `path` as nested elements around `value`.
+fn chain(path: &[&str], value: String) -> Node {
+    match path.split_first() {
+        None => Node::Text(value),
+        Some((name, more)) => Node::Element(Element {
+            name: name.to_string(),
+            attrs: Vec::new(),
+            children: vec![chain(more, value)],
+        }),
+    }
+}
+
+/// Whether `e` is a leaf (`lab_xml_node_is_leaf`): no element children.
+fn leaf(e: &Element) -> bool {
+    e.elements().next().is_none()
+}
+
+/// `lab_xml_get_string`: the last leaf child named `key` (any case).
 fn get(e: &Element, key: &str) -> Option<String> {
     e.elements()
         .filter(|c| c.name.eq_ignore_ascii_case(key))
         .filter_map(|c| c.text_only())
         .last()
-        .or_else(|| {
-            e.attrs
-                .iter()
-                .rev()
-                .find(|(n, _)| n.eq_ignore_ascii_case(key))
-                .map(|(_, v)| v.clone())
-        })
 }
 
 /// `parse_action` (`rcxml.c:540-555`): `None` when labwc parses no action (no `name`, or `None`); else its
@@ -380,16 +432,11 @@ fn action(a: &Element) -> Option<Option<String>> {
     if name.is_empty() {
         return Some(None);
     }
-    // `parse_action_args` (`rcxml.c:490-538`): attributes first (they become the first children), then leaf children;
-    // nested ones (`query`, `then`, `<position><x>`) aren't described.
+    // `parse_action_args` (`rcxml.c:490-538`): the leaf children, attributes first (`expand` put them there); nested
+    // ones (`query`, `then`, `<position><x>`) aren't described.
     let args = a
-        .attrs
-        .iter()
-        .map(|(n, v)| (n.clone(), v.clone()))
-        .chain(
-            a.elements()
-                .filter_map(|c| Some((c.name.clone(), c.text_only()?))),
-        )
+        .elements()
+        .filter_map(|c| Some((c.name.clone(), c.text_only()?)))
         .filter(|(n, _)| !n.eq_ignore_ascii_case("name"));
     Some(Some(describe(&name, args)))
 }
@@ -484,34 +531,48 @@ fn table() -> &'static Table {
     })
 }
 
-/// `xkb_keysym_from_name(name, XKB_KEYSYM_CASE_INSENSITIVE)`, else for one character its keysym
-/// (`xkb_utf32_to_keysym`), then `xkb_keysym_to_lower` (`keybind.c:173-189`), as the value's first name; `U+XXXX`
-/// for a character with no named keysym. `None`: no keysym (labwc rejects the keybind).
+/// `xkb_keysym_from_name(name, XKB_KEYSYM_CASE_INSENSITIVE)` (a name, `U<hex>` or `0x<hex>`), else for one character
+/// its keysym (`xkb_utf32_to_keysym`), then `xkb_keysym_to_lower` (`keybind.c:173-189`), as the value's first name;
+/// `U+XXXX` (a code point) or `0x…` for a keysym with no name. `None`: no keysym (labwc rejects the keybind).
 /// ponytail: lowercasing goes through the names (`Odiaeresis` → `odiaeresis`), not Unicode's case tables; a keysym
-/// whose lowercase partner is named otherwise stays as it is.
+/// whose lowercase partner is named otherwise stays as it is, and names that differ only in case but aren't a case
+/// pair (`kana_A`, `kana_a`) are taken as one.
 fn keysym(name: &str) -> Option<String> {
     let t = table();
-    let v = match t.by_lower.get(&name.to_ascii_lowercase()) {
-        Some(&(_, v)) => v,
-        None => {
-            let mut chars = name.chars();
-            let (Some(c), None) = (chars.next(), chars.next()) else {
-                return None;
-            };
-            if c.is_control() {
-                return None;
-            }
-            let cp = u32::from(c);
-            let v = match cp {
-                0x20..=0x7e | 0xa0..=0xff => cp,
-                _ => t.by_char.get(&cp).copied().unwrap_or(0x0100_0000 + cp),
-            };
-            if !t.by_value.contains_key(&v) {
-                return Some(format!("U+{cp:04X}"));
-            }
-            v
-        }
+    let hex = |s: &str| u32::from_str_radix(s, 16).ok();
+    let mut chars = name.chars();
+    let v = match (
+        t.by_lower.get(&name.to_ascii_lowercase()),
+        chars.next(),
+        chars.next(),
+    ) {
+        (Some(&(_, v)), _, _) => v,
+        // `U<hex>`: a code point, Latin-1 as itself, no controls.
+        (None, Some('U' | 'u'), Some(_)) => match hex(&name[1..])? {
+            0..=0x1f | 0x7f..=0x9f | 0x11_0000.. => return None,
+            cp @ 0x20..=0xff => cp,
+            cp => 0x0100_0000 | cp,
+        },
+        (None, Some('0'), Some('x' | 'X')) => match hex(&name[2..])? {
+            0 | 0x2000_0000.. => return None,
+            v => v,
+        },
+        (None, Some(c), None) => match u32::from(c) {
+            cp @ (0x20..=0x7e | 0xa0..=0xff) => cp,
+            cp @ (0x08..=0x0b | 0x0d | 0x1b) => 0xff00 | cp,
+            0x7f => 0xffff,
+            0xfdd0..=0xfdef => return None,
+            cp if cp & 0xfffe == 0xfffe => return None,
+            cp => t.by_char.get(&cp).copied().unwrap_or(0x0100_0000 | cp),
+        },
+        _ => return None,
     };
+    if !t.by_value.contains_key(&v) {
+        return Some(match v.checked_sub(0x0100_0000) {
+            Some(cp) if cp <= 0x10_ffff => format!("U+{cp:04X}"),
+            _ => format!("0x{v:x}"),
+        });
+    }
     let lower = t
         .by_value
         .get(&v)
@@ -578,7 +639,7 @@ mod tests {
 
     /// The sheet and left-out counts of an rc.xml text.
     fn binds(text: &str) -> (Sheet, LeftOut) {
-        to_sheet(Some(&parse_xml(text).unwrap()), defaults).unwrap()
+        to_sheet(Some(parse_xml(text).unwrap()), defaults).unwrap()
     }
 
     fn kb(body: &str) -> (Sheet, LeftOut) {
@@ -675,7 +736,8 @@ mod tests {
     fn version_picks_the_pin() {
         let run = |body: &str| {
             let bin = fake_bin("labwc", body);
-            let none = |_: &str| None;
+            // No candidate file at all, whatever is installed: both XDG variables set but empty.
+            let none = |k: &str| k.starts_with("XDG_CONFIG_").then(String::new);
             read(&none, path_of(&bin)).unwrap()
         };
         let (sheet, notes, source) =
@@ -707,7 +769,7 @@ mod tests {
             r#"<labwc_config><keyboard><keybind key="W-x"><action name="Close"/></keybind></keyboard></labwc_config>"#,
         )
         .unwrap();
-        let (sheet, _) = to_sheet(Some(&root), || panic!("defaults loaded")).unwrap();
+        let (sheet, _) = to_sheet(Some(root), || panic!("defaults loaded")).unwrap();
         assert_eq!(rows(&sheet), [row("labwc", "super+x", "Close")]);
     }
 
@@ -746,6 +808,7 @@ mod tests {
             left,
             LeftOut {
                 unknown: 2,
+                unnamed: 0,
                 several: 1,
                 no_key: 0,
                 unsendable: 1
@@ -859,6 +922,66 @@ mod tests {
         );
     }
 
+    /// labwc's own cases for `lab_xml_expand_dotted_attributes` (`t/xml.c` at 0.20.2).
+    #[test]
+    fn attributes_expand_as_labwc_expands_them() {
+        for (before, after) in [
+            (
+                "<keybind name.action='ShowMenu' menu.action='root-menu' x.position.action='1' y.position.action='2'/>",
+                "<keybind><action><name>ShowMenu</name><menu>root-menu</menu><position><x>1</x><y>2</y></position></action></keybind>",
+            ),
+            ("<AAA aaa='111' bbb='222'/>", "<AAA><aaa>111</aaa><bbb>222</bbb></AAA>"),
+            (
+                "<AAA aaa.bbb.ccc='111' ddd.ccc='222' eee.bbb.ccc='333'/>",
+                "<AAA><ccc><bbb><aaa>111</aaa></bbb><ddd>222</ddd><bbb><eee>333</eee></bbb></ccc></AAA>",
+            ),
+            (
+                "<AAA aaa.bbb.ccc='111' bbb.ccc='222' ddd.bbb.ccc='333'/>",
+                "<AAA><ccc><bbb><aaa>111</aaa>222<ddd>333</ddd></bbb></ccc></AAA>",
+            ),
+            (
+                "<AAA aaa.bbb='111' aaa.ddd='222'/>",
+                "<AAA><bbb><aaa>111</aaa></bbb><ddd><aaa>222</aaa></ddd></AAA>",
+            ),
+            (
+                "<AAA aaa.bbb='111' bbb='222' ccc.bbb='333'/>",
+                "<AAA><bbb><aaa>111</aaa>222<ccc>333</ccc></bbb></AAA>",
+            ),
+            (
+                "<AAA><BBB aaa.bbb='111'/><BBB aaa.bbb='111'/></AAA>",
+                "<AAA><BBB><bbb><aaa>111</aaa></bbb></BBB><BBB><bbb><aaa>111</aaa></bbb></BBB></AAA>",
+            ),
+            (
+                "<AAA bbb.ccc='111'><BBB>222</BBB></AAA>",
+                "<AAA><ccc><bbb>111</bbb></ccc><BBB>222</BBB></AAA>",
+            ),
+            (
+                "<AAA aaa..bbb.ccc.='111' />",
+                "<AAA><ccc><bbb><aaa>111</aaa></bbb></ccc></AAA>",
+            ),
+        ] {
+            assert_eq!(
+                expand(parse_xml(before).unwrap()),
+                parse_xml(after).unwrap(),
+                "{before}"
+            );
+        }
+        // So an action given as dotted attributes binds, and replaces a default.
+        let (sheet, _) = kb(r#"<default/>
+            <keybind key="W-a" name.action="Close"/>
+            <keybind key="W-m" name.action="ShowMenu" menu.action="root-menu" x.position.action="1"/>"#);
+        assert_eq!(keys_in(&sheet, "labwc"), ["super+a", "super+m"]);
+        assert_eq!(keys_in(&sheet, DEFAULTS).len(), 15);
+        assert_eq!(
+            rows(&sheet)
+                .into_iter()
+                .filter(|(c, _, _)| c == "labwc")
+                .map(|(_, _, d)| d)
+                .collect::<Vec<_>>(),
+            ["Close", "ShowMenu menu=root-menu"]
+        );
+    }
+
     #[test]
     fn category_comments() {
         let (sheet, _) = kb(r#"
@@ -912,6 +1035,13 @@ mod tests {
             // The one-character fallback.
             ("W-ö", "super+odiaeresis"),
             ("W-Ö", "super+odiaeresis"),
+            ("W-\t", "super+Tab"),
+            ("W-\u{7f}", "super+Delete"),
+            // libxkbcommon's `U<hex>` and `0x<hex>` names.
+            ("W-U00C4", "super+adiaeresis"),
+            ("W-u61", "super+a"),
+            ("W-0x61", "super+a"),
+            ("W-0xff0d", "super+Return"),
             // `-` is the minus key: `W--`, and a leading one.
             ("W--", "super+minus"),
             ("-", "minus"),
@@ -923,6 +1053,20 @@ mod tests {
         for key in ["H-x", "Mod3-x", "W-a-b", "w-a", "W-A", ""] {
             assert_eq!(k(key), Some(None), "{key}");
         }
+        // Keysyms with no name: labwc binds them, keybind-find can't name them.
+        for (key, sym) in [
+            ("W-\u{4e2d}", "U+4E2D"),
+            ("W-U4E2D", "U+4E2D"),
+            ("W-\u{7}", "U+0007"),
+            ("W-0x1234567", "0x1234567"),
+        ] {
+            assert_eq!(
+                parse_key(key).map(|(_, s)| s),
+                Some(vec![sym.into()]),
+                "{key}"
+            );
+            assert_eq!(k(key), Some(None), "{key}");
+        }
         // Rejected by labwc: long and lowercase modifier names that aren't keysyms, unknown keys.
         for key in [
             "Super-x",
@@ -930,7 +1074,12 @@ mod tests {
             "Control-x",
             "W-Return2",
             "W-nosuchkey",
-            "W-\u{7}",
+            "W-U7",
+            "W-U80",
+            "W-Uzz",
+            "W-0x0",
+            "W-0x",
+            "W-\u{fdd0}",
         ] {
             assert_eq!(k(key), None, "{key}");
         }
@@ -954,6 +1103,7 @@ mod tests {
             <keybind key="W-a-b"><action name="Close"/></keybind>
             <keybind key="H-x"><action name="Close"/></keybind>
             <keybind key="W-A"><action name="Close"/></keybind>
+            <keybind key="W-中"><action name="Close"/></keybind>
             <keybind key="W-z"><action name="Close"/></keybind>
         "#);
         assert_eq!(keys_in(&sheet, "labwc"), ["super+z"]);
@@ -961,6 +1111,7 @@ mod tests {
             left,
             LeftOut {
                 unknown: 2,
+                unnamed: 1,
                 several: 1,
                 no_key: 1,
                 unsendable: 1
@@ -969,7 +1120,8 @@ mod tests {
         assert_eq!(
             left.note().as_deref(),
             Some(
-                "leaving out: 2 with an unknown modifier or key name (labwc binds nothing), 1 with several keys \
+                "leaving out: 2 with an unknown modifier or key name (labwc binds nothing), 1 with a key \
+                 keybind-find has no name for (labwc binds it), 1 with several keys \
                  (labwc fires on any of them), 1 with modifiers and no key, 1 with an H or Mod3 modifier (wtype \
                  can't send it)"
             )
@@ -1004,8 +1156,13 @@ mod tests {
         let env = |k: &str| vars.iter().find(|(n, _)| *n == k).map(|(_, v)| v.clone());
         let mut notes = Vec::new();
         let root = lookup(&env, &mut notes);
-        let (sheet, _) = to_sheet(root.as_ref(), defaults).unwrap();
-        (keys_in(&sheet, "labwc"), notes)
+        let (sheet, _) = to_sheet(root, defaults).unwrap();
+        let own = keys_in(&sheet, "labwc");
+        // No own key here means the built-in keys, all of them.
+        if own.is_empty() {
+            assert_eq!(keys_in(&sheet, DEFAULTS), DEFAULT_KEYS, "{vars:?}");
+        }
+        (own, notes)
     }
 
     #[test]
@@ -1041,6 +1198,11 @@ mod tests {
                 ("XDG_CONFIG_DIRS", "")
             ]),
             Vec::<String>::new()
+        );
+        // `XDG_CONFIG_HOME` is split on `:` too (`find_dir` splits every prefix).
+        assert_eq!(
+            c(&[("XDG_CONFIG_HOME", "/x:/z"), ("XDG_CONFIG_DIRS", "/y")]),
+            ["/x/labwc/rc.xml", "/z/labwc/rc.xml", "/y/labwc/rc.xml"]
         );
         // Empty entries and duplicates kept.
         assert_eq!(
@@ -1095,9 +1257,21 @@ mod tests {
         // XDG_CONFIG_DIRS set but empty: nothing, so the defaults (no /etc/xdg).
         let (own, notes) = look(&vars(&s(&home), ""));
         assert!(own.is_empty() && notes.is_empty());
-        // A 0-byte home file is passed over.
+        // A 0-byte home file is passed over, and one that can't be opened (unless root, who opens it anyway).
         let p = put(&home, "");
         assert_eq!(look(&vars(&s(&home), &dirs)).0, ["super+a"]);
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::write(&p, rc("W-h")).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o000)).unwrap();
+            if std::fs::File::open(&p).is_err() {
+                assert_eq!(
+                    look(&vars(&s(&home), &dirs)),
+                    (vec!["super+a".into()], vec![])
+                );
+            }
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
         // A malformed home file wins anyway: the defaults, one note, the next file not read.
         std::fs::write(&p, "<labwc_config><keyboard>").unwrap();
         let (own, notes) = look(&vars(&s(&home), &dirs));
