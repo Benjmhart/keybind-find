@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// A file bigger than this isn't read.
-const MAX_SIZE: u64 = 4 << 20;
+pub(super) const MAX_SIZE: u64 = 4 << 20;
 
 /// Elements nested deeper than this don't load: libxml2's limit without `XML_PARSE_HUGE` (`parser.c:1993` `nodePush`
 /// at v2.15.1; Openbox passes `NOBLANKS | RECOVER` only, `obt/xml.c:153-156`).
@@ -184,15 +184,15 @@ fn load(path: &Path) -> Result<Option<Element>, String> {
 // --- the XML subset --------------------------------------------------------------------------------------------
 
 #[derive(Debug, Default, PartialEq)]
-struct Element {
+pub(super) struct Element {
     /// The local name (after any `prefix:`).
-    name: String,
-    attrs: Vec<(String, String)>,
-    children: Vec<Node>,
+    pub(super) name: String,
+    pub(super) attrs: Vec<(String, String)>,
+    pub(super) children: Vec<Node>,
 }
 
 #[derive(Debug, PartialEq)]
-enum Node {
+pub(super) enum Node {
     Element(Element),
     Text(String),
     Comment(String),
@@ -206,7 +206,7 @@ impl Element {
             .map(|(_, v)| v.as_str())
     }
 
-    fn elements(&self) -> impl Iterator<Item = &Element> {
+    pub(super) fn elements(&self) -> impl Iterator<Item = &Element> {
         self.children.iter().filter_map(|c| match c {
             Node::Element(e) => Some(e),
             _ => None,
@@ -214,7 +214,7 @@ impl Element {
     }
 
     /// The text when there are no element children (comments ignored); `None` otherwise.
-    fn text_only(&self) -> Option<String> {
+    pub(super) fn text_only(&self) -> Option<String> {
         let mut s = String::new();
         for c in &self.children {
             match c {
@@ -232,7 +232,7 @@ fn local(qname: &str) -> &str {
 }
 
 /// The document's root element; an error with its line number when the text isn't well-formed for this subset.
-fn parse_xml(text: &str) -> Result<Element, String> {
+pub(super) fn parse_xml(text: &str) -> Result<Element, String> {
     // XML's end-of-line handling: CRLF and a lone CR read as LF (lines then count the same).
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
@@ -740,7 +740,7 @@ fn defaults(left: LeftOut) -> (Sheet, LeftOut) {
 }
 
 /// `s` on one line: control characters as spaces (they would reach the picker), whitespace runs as one space.
-fn collapse(s: &str) -> String {
+pub(super) fn collapse(s: &str) -> String {
     s.split(|c: char| c.is_whitespace() || c.is_control())
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()

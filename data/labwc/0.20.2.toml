@@ -1,0 +1,25 @@
+# labwc 0.20.2: its built-in keybinds, bound at a <keyboard>'s <default/> and whenever no keybind was read. labwc is
+# GPL-2.0-only licensed: Copyright the labwc authors (https://github.com/labwc/labwc/blob/0.20.2/LICENSE).
+# From labwc's source at tag 0.20.2 (commit 97f28877a343e062f3178d201f0248cd9c2610cf): include/config/default-bindings.h
+# `key_combos[]`, in its order, each `.binding`, `.action` and `.attributes[]` (name, value) copied as written; loaded
+# by `load_default_key_bindings` (src/config/rcxml.c:1613-1638).
+
+labwc_version = "0.20.2"
+keybind = [
+  { key = "A-Tab", action = "NextWindow" },
+  { key = "A-S-Tab", action = "PreviousWindow" },
+  { key = "W-Return", action = "Execute", args = [["command", "lab-sensible-terminal"]] },
+  { key = "A-F4", action = "Close" },
+  { key = "W-a", action = "ToggleMaximize" },
+  { key = "W-d", action = "ToggleShowDesktop" },
+  { key = "W-Left", action = "SnapToEdge", args = [["direction", "left"], ["combine", "yes"]] },
+  { key = "W-Right", action = "SnapToEdge", args = [["direction", "right"], ["combine", "yes"]] },
+  { key = "W-Up", action = "SnapToEdge", args = [["direction", "up"], ["combine", "yes"]] },
+  { key = "W-Down", action = "SnapToEdge", args = [["direction", "down"], ["combine", "yes"]] },
+  { key = "A-Space", action = "ShowMenu", args = [["menu", "client-menu"], ["atCursor", "no"]] },
+  { key = "XF86AudioLowerVolume", action = "Execute", args = [["command", "pactl set-sink-volume @DEFAULT_SINK@ -5%"]] },
+  { key = "XF86AudioRaiseVolume", action = "Execute", args = [["command", "pactl set-sink-volume @DEFAULT_SINK@ +5%"]] },
+  { key = "XF86AudioMute", action = "Execute", args = [["command", "pactl set-sink-mute @DEFAULT_SINK@ toggle"]] },
+  { key = "XF86MonBrightnessUp", action = "Execute", args = [["command", "brightnessctl set +10%"]] },
+  { key = "XF86MonBrightnessDown", action = "Execute", args = [["command", "brightnessctl set 10%-"]] },
+]

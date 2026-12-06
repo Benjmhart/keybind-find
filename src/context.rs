@@ -509,6 +509,8 @@ const SESSIONS: &[(&str, &[&str])] = &[
     ("sway", &["sway"]),
     ("hyprland", &["hyprland"]),
     ("niri", &["niri"]),
+    // labwc sets `XDG_CURRENT_DESKTOP=labwc:wlroots` when it is unset (src/config/session.c:272 at 0.20.2).
+    ("labwc", &["labwc"]),
     ("kde", &["kde", "kwin", "plasma", "kwin_x11", "plasmax11"]),
     (
         "gnome",
@@ -535,10 +537,10 @@ const SESSIONS: &[(&str, &[&str])] = &[
 ];
 
 /// Compositors that are never an X11 session's window manager, whatever a leftover variable says.
-const WAYLAND_ONLY: &[&str] = &["sway", "hyprland", "niri"];
+const WAYLAND_ONLY: &[&str] = &["sway", "hyprland", "niri", "labwc"];
 
 /// Sessions that can be Wayland: a leftover `XDG_CURRENT_DESKTOP=xmonad` beside `WAYLAND_DISPLAY` names none.
-const WAYLAND: &[&str] = &["sway", "hyprland", "niri", "kde", "gnome"];
+const WAYLAND: &[&str] = &["sway", "hyprland", "niri", "labwc", "kde", "gnome"];
 
 fn set(v: Option<String>) -> bool {
     v.is_some_and(|v| !v.is_empty())
@@ -586,8 +588,8 @@ fn is_xmonad_config(comm: &str) -> bool {
 /// Which session this is (`None`: unknown), from `env` (an empty variable counts as unset), and on X11 also the EWMH
 /// check window's name and the user's process names. Each source is a closure, asked only when reached; `exists` tests
 /// a path. Under Wayland a compositor variable counts only while its socket (Hyprland: its instance directory) exists,
-/// and a KDE or GNOME desktop entry only with evidence of that desktop running: the variable alone is often set for
-/// theming or portals on another compositor.
+/// and a KDE, GNOME or labwc desktop entry only with evidence of that desktop running: the variable alone is often set
+/// for theming or portals on another compositor.
 fn session(
     env: impl Fn(&str) -> Option<String>,
     exists: impl Fn(&std::path::Path) -> bool,
@@ -640,6 +642,8 @@ fn session(
                     || running("kwin_wayland")
             }
             "gnome" => running("gnome-shell"),
+            // labwc exports `LABWC_PID` to what it starts (src/main.c:248-264 at 0.20.2).
+            "labwc" => env("LABWC_PID").is_some() || running("labwc"),
             _ => true,
         };
         return desktop()
@@ -664,7 +668,7 @@ fn session_file_name(d: &str) -> &str {
     name.strip_suffix(".desktop").unwrap_or(name)
 }
 
-/// The window-manager provider for a session: only sway, Hyprland, niri, xmonad, KDE, Xfce, i3, GNOME, awesome and Openbox have one. Nothing falls back to
+/// The window-manager provider for a session: only sway, Hyprland, niri, labwc, xmonad, KDE, Xfce, i3, GNOME, awesome and Openbox have one. Nothing falls back to
 /// xmonad: a leftover `xmonad.keys` under i3 must not show.
 fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
     session.filter(|s| {
@@ -673,6 +677,7 @@ fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
             "sway"
                 | "hyprland"
                 | "niri"
+                | "labwc"
                 | "xmonad"
                 | "kde"
                 | "xfce"
@@ -3613,6 +3618,58 @@ mod tests {
         assert_eq!(ctx.providers, ["espanso", "sheets"]);
     }
 
+    /// labwc under Wayland: `XDG_CURRENT_DESKTOP` naming it, with `LABWC_PID` or a live `labwc`; never an X11 session.
+    /// It has no window query: `focus` asks nothing and lists its keys before the global sheets.
+    #[test]
+    fn labwc_session() {
+        let w = "WAYLAND_DISPLAY=wayland-1";
+        for (vars, comms) in [
+            (
+                &[w, "XDG_CURRENT_DESKTOP=labwc:wlroots", "LABWC_PID=42"][..],
+                &[][..],
+            ),
+            (&[w, "XDG_CURRENT_DESKTOP=labwc"][..], &["zsh", "labwc"][..]),
+            (
+                &[w, "XDG_CURRENT_DESKTOP=GNOME:labwc", "LABWC_PID=42"][..],
+                &[][..],
+            ),
+        ] {
+            assert_eq!(wayland_in(vars, &[], comms), Some("labwc"), "{vars:?}");
+        }
+        // The variable alone is no evidence.
+        assert_eq!(
+            wayland_in(&[w, "XDG_CURRENT_DESKTOP=labwc"], &[], &["zsh"]),
+            None
+        );
+        // A live compositor socket wins.
+        assert_eq!(
+            wayland_in(
+                &[w, "SWAYSOCK=/s", "XDG_CURRENT_DESKTOP=labwc", "LABWC_PID=1"],
+                &["/s"],
+                &[]
+            ),
+            Some("sway")
+        );
+        // On X11 a leftover labwc names no session, wherever it is found.
+        assert_eq!(
+            x11(
+                &["XDG_CURRENT_DESKTOP=labwc", "DESKTOP_SESSION=labwc"],
+                Some("labwc"),
+                &["labwc"]
+            ),
+            None
+        );
+        assert_eq!(wm_provider(Some("labwc")), Some("labwc"));
+        let (ctx, program) = focus(
+            Some("labwc"),
+            true,
+            |_| panic!("X read under labwc"),
+            |p, _| panic!("{p} asked under labwc"),
+        );
+        assert_eq!((ctx.window_id, ctx.class, program), (None, None, None));
+        assert_eq!(ctx.providers, ["labwc", "espanso", "sheets"]);
+    }
+
     /// The session on X11 with the check window named `name` (`None`: unreadable) and processes `comms`.
     fn x11(vars: &[&str], name: Option<&str>, comms: &[&str]) -> Option<&'static str> {
         session(
@@ -3834,7 +3891,7 @@ mod tests {
     fn which_sessions_have_a_provider() {
         // Each session with a window-manager provider names itself; a new one adds a row.
         let with = [
-            "sway", "hyprland", "niri", "xmonad", "kde", "xfce", "i3", "gnome", "awesome",
+            "sway", "hyprland", "niri", "labwc", "xmonad", "kde", "xfce", "i3", "gnome", "awesome",
             "openbox",
         ];
         assert_eq!(wm_provider(None), None);

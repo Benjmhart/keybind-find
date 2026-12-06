@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs inside the e2e image (tests/e2e/run starts it): builds keybind-find from /src, then for each case in `cases`
-# starts the program for real (X11: Xvfb + i3, then awesome, then Openbox; Wayland: headless sway), waits until it has
-# focus, runs `keybind-find dump` and checks it with check.py. Prints a table; exits 1 if any case failed or was skipped.
+# starts the program for real (X11: Xvfb + i3, then awesome, then Openbox; Wayland: headless sway, then niri and
+# labwc), waits until it has focus, runs `keybind-find dump` and checks it with check.py. Prints a table; exits 1 if
+# any case failed or was skipped.
 # `harness.sh build` only builds (run gives that step the network; the cases run without one).
 set -u
 E=/src/tests/e2e
@@ -386,6 +387,13 @@ n() {
   sleep 0.5
 }
 
+# l NAME "PROVIDERS" "PROVIDER|KEY|DESC": a case under labwc (its phase): keybind-find in labwc's session as labwc's
+# children see it (the phase exports LABWC_PID and XDG_CURRENT_DESKTOP), with no window: labwc reports none.
+l() {
+  wanted "$1" || return 0
+  dump_and_check "$1" "$2" "$3"
+}
+
 # d NAME PROVIDER "PROVIDER|KEY|DESC" -- SETUP...: one provider dumped directly (a desktop that can't run here),
 # after SETUP.
 d() {
@@ -557,6 +565,42 @@ elif wanted niri-phase; then
   fi
   kill "$NIRI" "$XVFB" 2>/dev/null
   unset NIRI_SOCKET WAYLAND_DISPLAY
+fi
+
+# --- labwc: headless ------------------------------------------------------------------------------------------------
+# labwc runs on wlroots' headless backend, as sway does above; it reads tests/e2e/home/.config/labwc/rc.xml through the
+# XDG lookup keybind-find shares (no -C). Its Wayland socket is the `wayland-N` that wasn't there before it started. A
+# named phase: it runs when `labwc-phase` or a case named `labwc…` is wanted. Stopped as Openbox is: 5 s, then killed;
+# a survivor fails the run.
+labwc_wanted=""
+{ wanted labwc-phase || [[ " ${CASES:-} " == *" labwc"* ]]; } && labwc_wanted=1
+if [ -n "$labwc_wanted" ] && ! command -v labwc >/dev/null; then
+  record labwc-phase "FAIL	labwc is not installed"
+  FAILED=1
+elif [ -n "$labwc_wanted" ]; then
+  old=$(ls "$XDG_RUNTIME_DIR" 2>/dev/null | grep -E '^wayland-[0-9]+$')
+  WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman labwc >"$OUT/labwc.log" 2>&1 &
+  LABWC=$!
+  WAYLAND_DISPLAY=""
+  for _ in $(seq 100); do
+    WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" 2>/dev/null | grep -E '^wayland-[0-9]+$' | grep -vxF "${old:-/}" | head -1)
+    [ -n "$WAYLAND_DISPLAY" ] && break
+    kill -0 "$LABWC" 2>/dev/null || break
+    sleep 0.1
+  done
+  if [ -n "$WAYLAND_DISPLAY" ] && kill -0 "$LABWC" 2>/dev/null; then
+    export WAYLAND_DISPLAY LABWC_PID=$LABWC XDG_CURRENT_DESKTOP=labwc:wlroots
+    record labwc-phase "ok	$(labwc --version 2>&1 | head -1) on $WAYLAND_DISPLAY"
+    PHASE=labwc . "$E/cases"
+  else
+    record labwc-phase "FAIL	labwc didn't start	$(tail -c 300 "$OUT/labwc.log" | tr '\n\t' '  ')"
+    FAILED=1
+  fi
+  kill "$LABWC" 2>/dev/null
+  timeout 5 tail --pid="$LABWC" -f /dev/null || kill -9 "$LABWC" 2>/dev/null
+  wait "$LABWC" 2>/dev/null
+  pkill -9 -x labwc 2>/dev/null && { record labwc-stop "FAIL	a labwc survived the phase"; FAILED=1; }
+  unset WAYLAND_DISPLAY LABWC_PID XDG_CURRENT_DESKTOP
 fi
 
 # --- Names asked for that no case has ---------------------------------------------------------------------------

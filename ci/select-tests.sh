@@ -48,6 +48,8 @@ select_tests() {
         m=${p#src/providers/}; m=${m%.rs}
         s=$(printf 'unit providers::%s::\n%s\n' "$m" "$binary"; users -E "(^|[^A-Za-z0-9_])$m::") ;;
       data/*/*) d=${p#data/}; d=${d%%/*}; s=$(users -F "data/$d/"); s=${s:-full}; s=$(printf '%s\n%s' "$s" "$binary") ;;
+      # A provider's fixtures: the tests that name their directory (`tests/fixtures/labwc/`), else everything.
+      tests/fixtures/*/*) d=${p#tests/fixtures/}; d=${d%%/*}; s=$(users -F "tests/fixtures/$d/"); s=${s:-full} ;;
       templates/frontends/*) s=full ;; # picker.rs's unit tests run the rofi frontend's test
       templates/*) s='test templates' ;;
       tests/cli.rs) s='test cli' ;;

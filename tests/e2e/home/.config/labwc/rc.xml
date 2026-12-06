@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- keybind-find's e2e config for labwc: synthetic. labwc's built-in keys, then one of the harness's own, which leaves
+     a mark when labwc fires it (the labwc-send case). -->
+<labwc_config>
+  <keyboard>
+    <default/>
+    <!-- e2e -->
+    <keybind key="W-S-x">
+      <action name="Execute" command="sh -c 'echo e2e quit &gt; &quot;$XDG_RUNTIME_DIR/labwc-sent&quot;'"/>
+    </keybind>
+  </keyboard>
+</labwc_config>
