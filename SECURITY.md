@@ -33,7 +33,9 @@ Please report security problems privately, through GitHub's private vulnerabilit
     sends is a fixed snippet in keybind-find that only reads `awful.key.hotkeys`, with nothing of yours put into it, and
     the reply is hex-decoded text, never run; with no `DBUS_SESSION_BUS_ADDRESS`, some libdbus builds start a session
     bus of their own for it), `herbstclient` (`list_keybinds` under herbstluftwm: it asks the running herbstluftwm for
-    the keys it has bound; their commands are shown as text, never run), `lf` (`-remote "query <pid> maps"` and
+    the keys it has bound; their commands are shown as text, never run), `dconf` (`list
+    /org/mate/desktop/keybindings/` under MATE: it lists the names of your custom shortcuts, which `gsettings` then
+    reads; their commands are shown as text, never run), `lf` (`-remote "query <pid> maps"` and
     `cmaps`, which ask the focused lf for its key
     list through lf's own server; keybind-find sends lf nothing), `lazygit` (`--version`, which runs `git --version`
     and starts no session: the focused lazygit's own binary, `/proc/<pid>/exe`, else `lazygit` from PATH) and `git` (`rev-parse` in the focused lazygit's repo, to find the repo's lazygit files), `nnn` (`-V`, which prints

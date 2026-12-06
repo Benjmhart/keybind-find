@@ -1,0 +1,8 @@
+org.cinnamon.desktop.keybindings custom-list @as []
+org.cinnamon.desktop.keybindings looking-glass-keybinding ['<Super>l']
+org.cinnamon.desktop.keybindings magnifier-zoom-in ['<Alt><Super>equal']
+org.cinnamon.desktop.keybindings magnifier-zoom-out ['<Alt><Super>minus']
+org.cinnamon.desktop.keybindings magnifier-zoom-reset ['<Alt><Super>0']
+org.cinnamon.desktop.keybindings pointer-next-monitor @as []
+org.cinnamon.desktop.keybindings pointer-previous-monitor @as []
+org.cinnamon.desktop.keybindings show-desklets ['<Super>s']

@@ -527,6 +527,15 @@ const SESSIONS: &[(&str, &[&str])] = &[
     ("xfce", &["xfce", "xfwm4"]),
     // X11 only: its EWMH name (ewmh.c at v4.3).
     ("awesome", &["awesome"]),
+    // X11 only (Cinnamon's Wayland session is experimental). `XDG_CURRENT_DESKTOP=X-Cinnamon` (cinnamon.session's
+    // DesktopName at 6.6.9); Muffin's EWMH name is `Mutter (Muffin)` (src/x11/meta-x11-display.c:86 at 6.6.3).
+    (
+        "cinnamon",
+        &["cinnamon", "x-cinnamon", "muffin", "mutter (muffin)"],
+    ),
+    // X11 only. `XDG_CURRENT_DESKTOP=MATE`; Marco's EWMH name is `Metacity (Marco)` (src/core/display.c:682 at
+    // v1.29.0).
+    ("mate", &["mate", "marco", "metacity (marco)"]),
     // X11 only: its EWMH name (openbox/screen.c:209 at release-3.6.1), LXDE's and LXQt's too, which run Openbox.
     ("openbox", &["openbox"]),
     // X11 window managers with no provider yet, so they are named rather than unknown.
@@ -668,7 +677,7 @@ fn session_file_name(d: &str) -> &str {
     name.strip_suffix(".desktop").unwrap_or(name)
 }
 
-/// The window-manager provider for a session: only sway, Hyprland, niri, labwc, xmonad, KDE, Xfce, i3, GNOME, awesome, Openbox and herbstluftwm have one. Nothing falls back to
+/// The window-manager provider for a session: only sway, Hyprland, niri, labwc, xmonad, KDE, Xfce, i3, GNOME, awesome, Openbox, herbstluftwm, Cinnamon and MATE have one. Nothing falls back to
 /// xmonad: a leftover `xmonad.keys` under i3 must not show.
 fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
     session.filter(|s| {
@@ -686,6 +695,8 @@ fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
                 | "awesome"
                 | "openbox"
                 | "herbstluftwm"
+                | "cinnamon"
+                | "mate"
         )
     })
 }
@@ -3442,6 +3453,7 @@ mod tests {
             ("ubuntu:GNOME", Some("gnome")),
             ("GNOME-Classic:GNOME", Some("gnome")),
             ("X-Cinnamon", None),
+            ("MATE", None),
             // X11-only names are no Wayland session, even left over in the environment.
             ("xmonad", None),
             ("i3:GNOME", Some("gnome")),
@@ -3690,8 +3702,24 @@ mod tests {
                 ("KWin", "kde"),
                 ("GNOME Shell", "gnome"),
                 ("Xfwm4", "xfce"),
+                ("Mutter (Muffin)", "cinnamon"),
+                ("Muffin", "cinnamon"),
+                ("Metacity (Marco)", "mate"),
+                ("Marco", "mate"),
             ] {
                 assert_eq!(x11(no_wayland, Some(name), &[]), Some(want), "{name}");
+            }
+            // Cinnamon and MATE by their desktop, session or process name.
+            for (env, comm, want) in [
+                ("XDG_CURRENT_DESKTOP=X-Cinnamon", "zsh", "cinnamon"),
+                ("DESKTOP_SESSION=cinnamon", "zsh", "cinnamon"),
+                ("XDG_CURRENT_DESKTOP=MATE", "zsh", "mate"),
+                ("DESKTOP_SESSION=mate", "zsh", "mate"),
+                ("HOME=/h", "cinnamon", "cinnamon"),
+                ("HOME=/h", "marco", "mate"),
+            ] {
+                let env = [no_wayland, &[env]].concat();
+                assert_eq!(x11(&env, None, &[comm]), Some(want), "{env:?} {comm}");
             }
             // The previous behaviour: SWAYSOCK without WAYLAND_DISPLAY is X11, and so are the other sockets.
             let sockets = [
@@ -3794,7 +3822,11 @@ mod tests {
         assert_eq!(x11(&[], Some("sway"), &["xmonad"]), Some("xmonad"));
         // Nothing matching anywhere.
         assert_eq!(
-            x11(&["XDG_CURRENT_DESKTOP=X-Cinnamon"], Some("LG3D"), &["zsh"]),
+            x11(
+                &["XDG_CURRENT_DESKTOP=Enlightenment"],
+                Some("LG3D"),
+                &["zsh"]
+            ),
             None
         );
     }
@@ -3904,6 +3936,8 @@ mod tests {
             "awesome",
             "openbox",
             "herbstluftwm",
+            "cinnamon",
+            "mate",
         ];
         assert_eq!(wm_provider(None), None);
         // Xfce's Wayland session is unknown: no xfwm4 keys on another compositor.
@@ -3954,6 +3988,15 @@ mod tests {
         assert_eq!(
             list("herbstluftwm"),
             ["herbstluftwm", "espanso", "alacritty", "nvim", "sheets"]
+        );
+        // And Cinnamon and MATE, by their window managers' EWMH names.
+        assert_eq!(
+            list("Mutter (Muffin)"),
+            ["cinnamon", "espanso", "alacritty", "nvim", "sheets"]
+        );
+        assert_eq!(
+            list("Metacity (Marco)"),
+            ["mate", "espanso", "alacritty", "nvim", "sheets"]
         );
     }
 

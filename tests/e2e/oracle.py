@@ -700,13 +700,35 @@ def herbstluftwm_report(text):
     return keys
 
 
+# --- cinnamon, mate ---------------------------------------------------------------------------------------------
+# oracle-gsettings.py's lines: GTK 3's own reading of each accelerator, MASK<TAB>KEYSYM, MASK GdkModifierType's bits
+# (gdk/gdktypes.h: shift 1, lock 2, control 4, mod1 8, mod2 16, mod3 32, mod4 64, mod5 128, super 1<<26, hyper 1<<27,
+# meta 1<<28), named in keybind-find's notation; a modifier it has no name for stays (`hyper`) for KNOWN.
+GTK_MODS = [(64 | 1 << 26, "super"), (4, "ctrl"), (8, "alt"), (1, "shift"), (1 << 27, "hyper"), (1 << 28, "meta"),
+            (2, "lock"), (16, "mod2"), (32, "mod3"), (128, "mod5")]
+
+
+def gsettings_report(text):
+    """oracle-gsettings.py's lines as keys; `unparsed:ACCEL` (GTK couldn't read it) kept as it is for KNOWN."""
+    keys = set()
+    for line in filter(None, text.splitlines()):
+        mask, tab, name = line.partition("\t")
+        if line.startswith("unparsed:"):
+            keys.add(line)
+        elif not tab or not mask.isdigit() or not name:
+            keys.add("!line:" + line)
+        else:
+            keys.add("+".join([n for b, n in GTK_MODS if int(mask) & b] + [name]))
+    return keys
+
+
 # Providers whose report gives each key's command: their dump keys carry that field of the bind too (`=> VALUE`).
 PAIRS = {"qutebrowser": "desc", "gimp": "action", "libreoffice": ("action", "desc")}
 
 REPORTS = {"kitty": kitty_report, "wezterm": wezterm_report, "zellij": zellij_report, "awesome": awesome_report,
            "lf": lf_report, "nnn": nnn_report, "kakoune": kakoune_report, "qutebrowser": qutebrowser_report,
            "gimp": gimp_report, "libreoffice": libreoffice_report, "hyprland": hyprland_report,
-           "herbstluftwm": herbstluftwm_report}
+           "herbstluftwm": herbstluftwm_report, "cinnamon": gsettings_report, "mate": gsettings_report}
 
 KNOWN = {
     "kitty": [
@@ -788,6 +810,14 @@ KNOWN = {
         ("*Mod5+*", "herbstluftwm.rs leaves out a Mod5 modifier: keybind-find can't send it"),
     ],
 }
+
+# Cinnamon's defaults (cinnamon-desktop 6.6.2's schemas in the image).
+KNOWN["cinnamon"] = [
+    ("unparsed:*Above_Tab", "muffin's `Above_Tab` (the key above Tab) is no keysym: GTK can't read it, and "
+                            "cinnamon.rs leaves it out as gnome.rs does"),
+    ("unparsed:*XF86Keyboard", "GTK 3's keysym table has no XF86Keyboard (newer than its table)"),
+    ("*XF86Keyboard", "GTK 3's keysym table has no XF86Keyboard; keybind-find lists it as written", "dump"),
+]
 
 # Keys the e2e config unbinds in every mode: none may stay in the dump. A KNOWN pattern alone can't tell: a key keybind-
 # find kept in one mode is on both sides there, so no difference, while the other modes still match the pattern.
@@ -1151,6 +1181,17 @@ def self_test():
         assert [p for p, *_ in hk if fnmatch.fnmatchcase(k, p)], k
     for k in ("super+shift+Return", "ctrl+alt+Delete", "XF86AudioMute", "super+5"):
         assert not [p for p, *_ in hk if fnmatch.fnmatchcase(k, p)], k
+    # oracle-gsettings.py's lines: <Super>, <Mod4>, <Primary><Alt>, a bare media key, <Hyper>, an unparsed one, stray.
+    gk = gsettings_report(f"{1 << 26}\tq\n64\tt\n12\tDelete\n0\tXF86AudioMute\n{(1 << 27) | 1}\th\n"
+                          "unparsed:<Alt>Above_Tab\nstray\n9\t\n")
+    assert gk == {"super+q", "super+t", "ctrl+alt+Delete", "XF86AudioMute", "shift+hyper+h", "unparsed:<Alt>Above_Tab",
+                  "!line:stray", "!line:9\t"}, gk
+    ck = KNOWN["cinnamon"]
+    for k in ("unparsed:<Alt>Above_Tab", "unparsed:<Shift><Alt>Above_Tab", "unparsed:XF86Keyboard"):
+        assert [p for p, *_ in ck if fnmatch.fnmatchcase(k, p)], k
+    for k in ("super+q", "unparsed:<Hyper>x", "alt+Tab"):
+        assert not [p for p, *_ in ck if fnmatch.fnmatchcase(k, p)], k
+    assert REPORTS["mate"] is gsettings_report and "mate" not in KNOWN
     print("oracle.py: self-test ok")
     return 0
 
