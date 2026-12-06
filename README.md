@@ -1070,13 +1070,15 @@ lists what herbstluftwm has bound now, however your `autostart` bound it; the `a
 Each key is listed with its command as text (`spawn xterm`, `use_index +1 --skip-visible`), under `herbstluftwm`;
 nothing is run. Modifiers show as `super` (`Mod4`, `Super`), `alt` (`Mod1`, `Alt`), `ctrl` and `shift`; a `Release-`
 key is listed as its key, since sending it presses and releases it. Left out, counted in one line: keys with a `Mod2`,
-`Mod3` or `Mod5` modifier (which can't be sent on X11), and an unknown modifier or key name.
+`Mod3`, `Mod5` or `Lock` modifier (which can't be sent on X11), and an unknown modifier or key name.
 
 `keybind-find dump herbstluftwm` works whenever herbstluftwm runs on the display. Without `herbstclient`, without
 herbstluftwm running, or when it doesn't answer in 2 s, that is one line naming the cause and the list goes on without
 herbstluftwm's keys. Limits: an argument holding a space or a TAB reads as two words (herbstluftwm joins them with
 TABs, unescaped), and a key bound with an upper-case letter or a shifted symbol (`Mod4-X`, `Mod4-exclam`) is listed as
-written though herbstluftwm matches keys by their unshifted symbol, so it never fires there.
+written though herbstluftwm matches keys by their unshifted symbol, so it never fires there. A key bound both plain
+and as `Release-` is listed twice, and sending it runs both commands. Keys a `keymask` or `keys_inactive` rule turns
+off for the focused window are listed all the same, though they don't fire there.
 
 ### labwc
 

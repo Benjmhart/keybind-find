@@ -551,7 +551,7 @@ if wanted herbstluftwm-phase || [[ " ${CASES:-} " == *" herbstluftwm"* ]]; then
   HLWM=$!
   up=""
   for _ in $(seq 100); do
-    herbstclient list_keybinds 2>/dev/null | grep -q 'e2e	quit$' && { up=1; break; }
+    timeout 2 herbstclient list_keybinds 2>/dev/null | grep -q 'e2e	quit$' && { up=1; break; }
     kill -0 "$HLWM" 2>/dev/null || break
     sleep 0.1
   done

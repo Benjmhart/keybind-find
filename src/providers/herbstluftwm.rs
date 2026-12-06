@@ -50,7 +50,7 @@ fn explain(e: anyhow::Error) -> anyhow::Error {
     } else if text.contains("Cannot open display") {
         anyhow!("herbstclient can't open the X display: herbstluftwm runs on X11, set DISPLAY to its display")
     } else if text.contains("did not answer") {
-        anyhow!("herbstluftwm did not answer within 2 s: it is busy or hung, or the autostart runs keybind-find and waits for it; start it in the background (`&`)")
+        anyhow!("herbstluftwm did not answer within 2 s: it is busy or hung")
     } else {
         e.context("asking herbstluftwm (herbstclient list_keybinds)")
     }
