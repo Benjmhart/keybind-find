@@ -719,7 +719,8 @@ on without them.
 
 The e2e test runs Hyprland 0.57.0 headless (nested in a headless labwc, on the host's GPU render node: Hyprland has no
 software renderer, so the phase is skipped on a host with none) and checks a key of its test config, the focused
-window, and every bind against Hyprland's own `hyprctl binds`. It hasn't been tried on a real Hyprland desktop yet.
+window, and the key of every bind against Hyprland's own `hyprctl binds`. It hasn't been tried on a real Hyprland
+desktop yet.
 
 ### niri
 

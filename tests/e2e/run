@@ -26,9 +26,11 @@ if [ -n "${E2E_OUT:-}" ]; then
 fi
 # The host's first GPU render node, if it has one: only the hyprland phase uses it (Hyprland renders through a DRM
 # node, with no software path); without one that phase is skipped. Never the KMS card* nodes.
-# ponytail: assumes the node is world-accessible (Arch's udev makes render nodes 0666); else add --group-add render.
+# With its group, for hosts where it is 0660 root:render (Arch's is 0666).
 gpu=()
-for node in /dev/dri/renderD*; do [ -c "$node" ] && { gpu=(--device "$node"); break; }; done
+for node in /dev/dri/renderD*; do
+  [ -c "$node" ] && { gpu=(--device "$node" --group-add "$(stat -c %g "$node")"); break; }
+done
 # --init reaps what the programs leave behind. ${out[@]+…}: an empty array under `set -u` (bash before 4.4).
 exec docker run --rm --init --shm-size=1g --network none \
   "${volumes[@]}" ${out[@]+"${out[@]}"} ${gpu[@]+"${gpu[@]}"} \
