@@ -634,12 +634,53 @@ def libreoffice_report(text):
     return keys
 
 
+# --- hyprland ---------------------------------------------------------------------------------------------------------
+# `hyprctl binds` (plain text, Hyprland 0.57.0's hyprctl): one block per bind, `bind` then tab-indented `name: value`
+# lines (flags, modmask, submap, key, keycode, catchall, description, dispatcher, arg). Its own tables: modmask is X's
+# modifier mask (shift 1, lock 2, control 4, mod1 8, mod2 16, mod3 32, mod4 64, mod5 128), named alt/super as
+# keybind-find's notation does; lock, mod2 (num lock) and mod3 are lock states, not keys pressed. Key names are XKB
+# keysym names, which Hyprland matches ignoring case: put in X's own spelling. A key no key press can send keeps a
+# marker for KNOWN: a mouse button, a keycode (`code:N`), a long press, the catch-all.
+HYPR_MODS = [(64, "super"), (4, "ctrl"), (8, "alt"), (1, "shift"), (128, "mod5")]
+HYPR_NAMES = {n.lower(): n for n in (
+    "Return", "Escape", "BackSpace", "Delete", "Tab", "space", "Insert", "Home", "End", "Prior", "Next", "Up", "Down",
+    "Left", "Right", "Print", "comma", "period", "slash", "minus", "equal", "plus", "grave", "exclam")}
+HYPR_NAMES.update({f"f{i}": f"F{i}" for i in range(1, 36)} | {"page_up": "Prior", "page_down": "Next"})
+
+
+def hyprland_report(text):
+    """`hyprctl binds`' blocks as `submap=NAME<TAB>KEY` (no scope outside a submap)."""
+    keys = set()
+    for block in re.split(r"\n(?=bind\n)", text.strip()):
+        lines = block.splitlines()
+        f = {n.strip(): v.strip() for n, _, v in (line.partition(":") for line in lines[1:] if line.strip())}
+        if lines[:1] != ["bind"] or not f.get("modmask", "").isdigit() or "key" not in f:
+            keys.add("!line:" + block.replace("\n", " "))
+            continue
+        flags, key = f.get("flags", "").split(), f["key"]
+        if f.get("catchall") == "true":
+            key = "catchall"
+        elif f.get("keycode", "0") != "0":
+            key = "code:" + f["keycode"]
+        elif "mouse" in flags or key.startswith("mouse"):
+            key = "mouse:" + key.removeprefix("mouse:")
+        else:
+            key = key if len(key) != 1 else key.lower()
+            key = HYPR_NAMES.get(key.lower(), key)
+        if "long_press" in flags:
+            key = "long_press:" + key
+        mask = int(f["modmask"])
+        key = "+".join([n for b, n in HYPR_MODS if mask & b] + [key])
+        keys.add(f"submap={f['submap']}\t{key}" if f.get("submap") else key)
+    return keys
+
+
 # Providers whose report gives each key's command: their dump keys carry that field of the bind too (`=> VALUE`).
 PAIRS = {"qutebrowser": "desc", "gimp": "action", "libreoffice": ("action", "desc")}
 
 REPORTS = {"kitty": kitty_report, "wezterm": wezterm_report, "zellij": zellij_report, "awesome": awesome_report,
            "lf": lf_report, "nnn": nnn_report, "kakoune": kakoune_report, "qutebrowser": qutebrowser_report,
-           "gimp": gimp_report, "libreoffice": libreoffice_report}
+           "gimp": gimp_report, "libreoffice": libreoffice_report, "hyprland": hyprland_report}
 
 KNOWN = {
     "kitty": [
@@ -707,6 +748,14 @@ KNOWN = {
     "gimp": [("hyper+r\t=> tools-rect-select", "gimp.rs leaves out a hyper modifier (FR-019)")],
     "libreoffice": [(f"*{k}\t=> *", "only vendor and XF86 keysyms give them: libreoffice.rs leaves them out (AC #6)")
                     for k in ("KEY_OPEN", "KEY_CUT", "KEY_COPY", "KEY_PASTE")],
+    # The e2e hyprland.lua binds one of each.
+    "hyprland": [
+        ("*mouse:*", "a mouse button or wheel: no key press sends it, hyprland.rs leaves it out"),
+        ("*code:*", "a keycode bind (`code:N`): no key name, hyprland.rs leaves it out"),
+        ("*long_press:*", "a long press can't be sent as a tap: hyprland.rs leaves it out"),
+        ("submap=*\tcatchall", "a submap's catch-all is no one key: hyprland.rs leaves it out"),
+        ("submap=*[ ]*\t*", "a submap name with a space can't be a scope: hyprland.rs leaves its binds out"),
+    ],
 }
 
 # Keys the e2e config unbinds in every mode: none may stay in the dump. A KNOWN pattern alone can't tell: a key keybind-
@@ -1036,6 +1085,30 @@ def self_test():
     for k in ("ctrl+c\t=> Copy", "Find\t=> Find", "!code5\t=> x", "KEY_MENU\t=> x", "ctrl+shift+1\t=> x",
               "alt+shift+c\t=> x", "ctrl+10\t=> x"):
         assert not [p for p, *_ in lk if fnmatch.fnmatchcase(k, p)], k
+    # `hyprctl binds` blocks as Hyprland 0.57.0 prints them: a Lua dispatcher, a shifted symbol, a submap bind, a mouse
+    # button, a keycode, a catch-all, a long press, lock bits in the modmask, a Lua function, stray output.
+    blk = lambda flags, mask, submap, key, code="0", catch="false", disp="HL.Dispatcher(exec_cmd)": (
+        f"bind\n\tflags: {flags}\n\tmodmask: {mask}\n\tsubmap: {submap}\n\tkey: {key}\n\tkeycode: {code}\n"
+        f"\tcatchall: {catch}\n\tdescription: \n\tdispatcher: {disp}\n\targ: 6\n\n")
+    hk = hyprland_report(blk("", 64, "", "Return") + blk("", 65, "", "exclam") + blk("", 0, "resize", "H")
+                         + blk("mouse", 64, "", "mouse:272", disp="HL.Dispatcher(drag)") + blk("", 64, "", "SUPER + code:10", "10")
+                         + blk("catch_all", 0, "resize", "catchall", catch="true") + blk("long_press", 64, "", "L")
+                         + blk("", 12 | 2 | 16, "", "Delete") + blk("", 192, "", "f5", disp="function: 0x5645")
+                         + blk("", 0, "e2e grab", "escape") + "bind\n\tmodmask: x\n")
+    assert hk == {"super+Return", "super+shift+exclam", "submap=resize\th", "super+mouse:272", "super+code:10",
+                  "submap=resize\tcatchall", "super+long_press:l", "ctrl+alt+Delete", "super+mod5+F5",
+                  "submap=e2e grab\tEscape", "!line:bind \tmodmask: x"}, hk
+    hyk = KNOWN["hyprland"]
+    for k in ("super+mouse:272", "super+code:10", "submap=resize\tcatchall", "super+long_press:l",
+              "submap=e2e grab\tEscape"):
+        assert [p for p, *_ in hyk if fnmatch.fnmatchcase(k, p)], k
+    for k in ("super+Return", "submap=resize\th", "super+shift+exclam", "ctrl+alt+Delete"):
+        assert not [p for p, *_ in hyk if fnmatch.fnmatchcase(k, p)], k
+    # A block that no longer parses (here a modmask printed as names) fails, though its text holds `keycode:` and `*code:*`
+    # matches it: compare never counts a `!line:` key as known.
+    bad = hyprland_report(blk("mouse", "SUPER", "", "Return", "10"))
+    assert len(bad) == 1 and fnmatch.fnmatchcase(next(iter(bad)), "*code:*"), bad
+    assert compare(bad, set(), hyk)[0] == sorted(bad), bad
     print("oracle.py: self-test ok")
     return 0
 

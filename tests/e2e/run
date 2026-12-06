@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # keybind-find's end-to-end check: builds the pinned image (tests/e2e/Dockerfile), builds keybind-find inside it from
 # this checkout (mounted read-only), starts each program in the cases for real and checks what `keybind-find dump`
-# lists for it. Needs only Docker. Exits 0 when every case passes.
+# lists for it. Needs only Docker (and a GPU render node for the hyprland phase, skipped without one). Exits 0 when
+# every case passes.
 #
 #   tests/e2e/run                    every case
 #   tests/e2e/run helix vim-live     only the cases named (tests/e2e/cases)
@@ -23,8 +24,19 @@ if [ -n "${E2E_OUT:-}" ]; then
   chmod a+rwx "$E2E_OUT"
   out=(-v "$(cd "$E2E_OUT" && pwd):/tmp/out")
 fi
+# The host's first GPU render node, if it has one: only the hyprland phase uses it (Hyprland renders through a DRM
+# node, with no software path); without one that phase is skipped. Never the KMS card* nodes.
+# With its group, for hosts where it is 0660 root:render (Arch's is 0666).
+# Passed only to a run that may need it (every case, or one naming a hyprland case), so other runs work where Docker
+# can't pass it.
+gpu=()
+if [ $# -eq 0 ] || [[ " $* " == *" hyprland"* ]]; then
+  for node in /dev/dri/renderD*; do
+    [ -c "$node" ] && { gpu=(--device "$node" --group-add "$(stat -c %g "$node")"); break; }
+  done
+fi
 # --init reaps what the programs leave behind. ${out[@]+…}: an empty array under `set -u` (bash before 4.4).
 exec docker run --rm --init --shm-size=1g --network none \
-  "${volumes[@]}" ${out[@]+"${out[@]}"} \
+  "${volumes[@]}" ${out[@]+"${out[@]}"} ${gpu[@]+"${gpu[@]}"} \
   -e "CASES=$*" \
   "$image" bash /src/tests/e2e/harness.sh
