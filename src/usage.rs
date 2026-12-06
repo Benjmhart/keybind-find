@@ -96,6 +96,7 @@ fn alternate(entries: &mut [Entry]) {
                     | "sway"
                     | "hyprland"
                     | "niri"
+                    | "labwc"
                     | "kde"
                     | "xfce"
                     | "i3"
@@ -327,6 +328,10 @@ mod tests {
         assert_eq!(
             ranked(&[("openbox", 1), ("espanso", 1), ("nvim", 1)], ""),
             ["nvim0", "openbox0", "espanso0"]
+        );
+        assert_eq!(
+            ranked(&[("labwc", 1), ("espanso", 1), ("nvim", 1)], ""),
+            ["nvim0", "labwc0", "espanso0"]
         );
     }
 

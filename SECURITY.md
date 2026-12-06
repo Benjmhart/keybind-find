@@ -51,7 +51,8 @@ Please report security problems privately, through GitHub's private vulnerabilit
     no display; it prints its version and exits before any window or D-Bus, though, as on every Konsole start, it may
     first rename old keys in `konsolerc`), `mc --version`, `ranger --version` (before any config is read), `ncmpcpp
     --version` (before connecting to MPD), `lf -version`, `gimp --version` (it prints its version and exits before
-    any window or plug-in) and `inkscape --version` (it prints its version and exits before any window or document);
+    any window or plug-in), `inkscape --version` (it prints its version and exits before any window or document) and
+    `labwc --version` (it prints its version and exits while reading its options, before any config or display);
   - the picker: `alacritty` with `fzf`, `fuzzel` or `dmenu`, or whatever program `KEYBIND_FIND_PICKER` names;
   - `notify-send` for errors under a hotkey.
 - **It has your qutebrowser run a script of its own.** Over a qutebrowser window, keybind-find writes a fixed Python
@@ -74,7 +75,8 @@ Please report security problems privately, through GitHub's private vulnerabilit
   and autoload `*.kak` files (only their `map`, `unmap`, `declare-user-mode`, `try` and `evaluate-commands` are read;
   nothing in them is run), Openbox's `rc.xml` (the file in the root window's `_OB_CONFIG_FILE` property, else the
   first `openbox/rc.xml` of your XDG config dirs; only its `<keyboard>` keybinds are read, their actions shown as text,
-  never run), Vimium's extension folder), xmonad's keymap dump, and `/proc` to find the program inside a terminal and your own sxhkd's
+  never run), labwc's `rc.xml` (the first non-empty `labwc/rc.xml` of your XDG config dirs; only its `<keyboard>`
+  keybinds are read, their actions shown as text, never run), Vimium's extension folder), xmonad's keymap dump, and `/proc` to find the program inside a terminal and your own sxhkd's
   and the focused lf's and lazygit's config files (`/proc/<pid>/{cmdline,environ,cwd}` of your `sxhkd` processes and
   of that `lf` or `lazygit` only, and that lazygit's `/proc/<pid>/exe`), and `/proc/<pid>/{comm,environ}` of the nnn in
   the focused terminal (its `NNN_PLUG` and `NNN_BMS` are shown, never run), and `/proc/<pid>/{comm,cmdline,environ,exe}`

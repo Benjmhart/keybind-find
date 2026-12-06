@@ -26,7 +26,8 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | Openbox (alone, or under LXDE or LXQt) | the keybinds of the `rc.xml` Openbox loaded, each with its actions, chains as key sequences, grouped under the comments that head them | none ([below](#openbox)) |
 | any other X11 window manager (qtile, dwm, …) | the focused window, so every app below works; not the window manager's own keys, but sxhkd's when it runs | an EWMH window manager (it sets `_NET_ACTIVE_WINDOW`) |
 | niri | its binds from your `config.kdl` (following `include`), each with its `hotkey-overlay-title` or else its action, and the focused window from `niri msg` | none; niri's own binds are listed, not sent ([below](#niri)) |
-| other Wayland compositors (river, labwc, wayfire, …) | espanso only: the focused window isn't read, so no app below | untested |
+| labwc | the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them, grouped under the comments that head them | none; no focused window is read ([below](#labwc)) |
+| other Wayland compositors (river, wayfire, …) | espanso only: the focused window isn't read, so no app below | untested |
 | alacritty | its keys: alacritty's defaults merged with your `[[keyboard.bindings]]` | none |
 | Ghostty | its keys from `ghostty +list-keybinds`, as your config sets them | none ([below](#ghostty)) |
 | WezTerm | its keys from `wezterm show-keys`, as WezTerm reads your `wezterm.lua` (defaults, key tables, leader), and the program in its focused pane | none ([below](#wezterm)) |
@@ -1056,6 +1057,46 @@ isn't followed. A file over 4 MiB or with elements nested deeper than 256 (libxm
 Openbox doesn't know is listed, though Openbox binds nothing for it. A shifted symbol other than a letter (`W-exclam`)
 is listed as written, but Openbox binds its key unshifted while the pick sends Shift with it, so it may not fire.
 
+### labwc
+
+Under labwc (`XDG_CURRENT_DESKTOP` naming `labwc`, as labwc sets it when nothing else has, with labwc running),
+keybind-find lists the keybinds of the `rc.xml` labwc reads, found as labwc 0.20.2 finds it, from keybind-find's own
+environment: `labwc/rc.xml` under each `:`-entry of `$XDG_CONFIG_HOME` (or `~/.config`), then of `$XDG_CONFIG_DIRS` (or
+`/etc/xdg`); a variable set but empty adds nothing. The first file that reads as non-empty is the one, and nothing after
+it is read, as in labwc: a missing, unreadable or empty file is passed over, but if the chosen one doesn't load
+(malformed XML, over 4 MiB, not a regular file) keybind-find lists labwc's built-in keys with one line naming the file,
+as labwc runs on them. A root other than `<labwc_config>` or `<openbox_config>` matches nothing, so the built-in keys
+again. labwc's `-c`/`--config`, `-C`/`--config-dir` and `--merge-config` aren't visible to keybind-find, so a config read
+that way isn't.
+`keybind-find dump labwc` works without labwc running.
+
+labwc's 16 built-in keys (`Alt+Tab`, `Super+Return`, the `Super`+arrow snaps, the volume and brightness keys, …) are
+pinned per version (0.20.2's built in; another version gets them with a note) and listed under `labwc defaults` where
+labwc binds them: at a `<default/>` in `<keyboard>`, and when no keybind was read at all (no file, no `<keyboard>`, or
+none labwc accepts). A `<keyboard>` with keybinds of its own and no `<default/>` lists only those. A key bound again
+replaces the earlier binding, a default included, and a keybind with no action (`<keybind key="W-a"/>`, or the action
+`None`) removes its key, as in labwc. Each keybind is listed with its actions as text, arguments from attributes and
+from child elements alike (`Execute foot`, `GoToDesktop to=right`), several joined by `;`; nothing is run. Keybinds are
+grouped under the last comment before them inside their `<keyboard>`, else `labwc`.
+
+Keys are labwc's: one chord, no chains. Modifiers are labwc's short names only, as labwc takes them: `W`/`Mod4` show
+as `super`, `A`/`Mod1` as `alt`, `C` as `ctrl`, `S` as `shift` and `M`/`Mod5` as `mod5`; Openbox's long names
+(`Super-x`) are not modifiers to labwc, so such a key binds nothing. Key names ignore case (`W-RETURN` is
+`super+Return`). Left out, counted in one line: a key labwc rejects (an unknown modifier or key name), a key
+keybind-find has no name for (a character with no keysym name, such as `W-中`, which labwc binds), a keybind with
+several keys (`W-a-b`, which labwc fires on any of them) or with no key, and an `H`/`Mod3` modifier,
+which wtype can't send.
+
+Limits: labwc has no command or IPC that prints its keybinds, so the list is not checked against a report of labwc's
+own (the e2e test checks one key of its test config and one built-in key, and that a pick sent with `wtype` reaches
+labwc). labwc has no window query either, so no focused window is read and no app's keys are listed under labwc, only
+labwc's, espanso's and the global sheets. The file is read as it is now: an edit labwc hasn't loaded yet
+(`labwc --reconfigure`) is listed early. The XML is read strictly, by the same reader as Openbox's: a file whose text
+isn't UTF-8 (labwc honours a declared `encoding`) or with an internal DTD (`<!DOCTYPE … [ … ]>`), both of which labwc
+reads, lists labwc's built-in keys with a note, and keybinds under a `<labwc_config>` nested in an `<openbox_config>` (or
+the other way round) aren't found. An action name labwc doesn't know, or one missing a required argument, is listed,
+though labwc drops it.
+
 ### sxhkd
 
 On X11, whatever the window manager (bspwm has no keys of its own: they are sxhkd's), keybind-find lists the hotkeys
@@ -1236,6 +1277,7 @@ looked up) and `mismatch` (true when the line is red).
 | `swaymsg` | sway: the focused window | `sway` | `sway` |
 | `hyprctl` | Hyprland: its binds and the focused window | `hyprland` | `hyprland` |
 | `niri` | niri: the focused window (`niri msg`) | `niri` | `niri` |
+| `labwc` | labwc: its version (else the newest defaults) | `labwc` | `labwc` |
 | `xfconf-query` | Xfce: its keyboard shortcuts | `xfconf` | `xfconf` |
 | `gsettings` | GNOME and GNOME Terminal: their shortcuts | `glib2` | `libglib2.0-bin` |
 | `hx` or `helix` | helix: its version (else the newest defaults) | `helix` | `hx` |
@@ -1263,7 +1305,7 @@ Each app's provider needs that app (`nvim`, `herdr`, `tmux`, `espanso`), and is 
   for example no `DISPLAY`, fzf older than 0.66, no `xmodmap`, or another program holding the keyboard.
 - **Wayland.** Key search is X11 only; on Wayland the list opens in fuzzel (or `KEYBIND_FIND_PICKER`), except under
   GNOME, where it opens in fzf ([GNOME](#gnome)). The focused window is read under sway, Hyprland, niri and KDE (with
-  `kdotool`); under other compositors no window is read, so no app's keys are listed.
+  `kdotool`); under other compositors (labwc included) no window is read, so no app's keys are listed.
 - **Another compositor set `XDG_CURRENT_DESKTOP` to KDE or GNOME.** On Wayland only a running Plasma or GNOME Shell
   counts as KDE or GNOME, so wayfire, river, labwc and the like no longer have their picks refused (they are sent with
   `wtype`); nor does a leftover `SWAYSOCK`, `NIRI_SOCKET` or Hyprland variable whose socket is gone name the session.

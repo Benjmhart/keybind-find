@@ -23,6 +23,7 @@ mod kde;
 mod kdl_v1;
 pub(crate) mod kitty;
 mod konsole;
+mod labwc;
 mod lazygit;
 mod less;
 mod lf;
@@ -125,6 +126,7 @@ pub const KNOWN: &[&str] = &[
     "gimp",
     "inkscape",
     "libreoffice",
+    "labwc",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -144,6 +146,7 @@ pub fn sheet(name: &str, ctx: &Context) -> anyhow::Result<(Sheet, Option<Source>
         "kitty" => kitty::sheet(),
         "konsole" => konsole::sheet(),
         "lazygit" => lazygit::sheet(),
+        "labwc" => labwc::sheet(),
         "lf" => lf::sheet(),
         // LibreOffice's defaults come from its own install, not from keybind-find: no `Source` (10.1).
         "libreoffice" => libreoffice::sheet(ctx).map(|s| (s, None)),

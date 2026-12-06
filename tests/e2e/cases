@@ -1,11 +1,11 @@
-# The e2e cases, sourced by harness.sh once per phase (PHASE=x11, awesome, openbox, wayland, then niri).
+# The e2e cases, sourced by harness.sh once per phase (PHASE=x11, awesome, openbox, wayland, niri, then labwc).
 # Each names its case, the providers that must answer (each with at least one bind), and one key from tests/e2e/home
 # that must be listed: "PROVIDER|KEY|part of its description[|scope=value,...]". x: under i3, or under awesome or
 # Openbox in its phase (the focused window found through xdotool); w: under sway; p NAME MODE: picks through a fake portal under a
 # faked GNOME session on sway's display (harness.sh `p`); n: under niri; d: one provider dumped directly, after a setup
 # command (its desktop can't run here); o NAME PROVIDER -- COMMAND: the program's own key report (COMMAND) checked
-# against `keybind-find dump PROVIDER` by oracle.py. The niri phase runs only when its name is wanted: name
-# `niri-phase` with any niri case.
+# against `keybind-find dump PROVIDER` by oracle.py; l: under labwc (its phase). The niri and labwc phases run only
+# when their names are wanted: name `niri-phase` with any niri case, `labwc-phase` with any labwc case.
 if [ "$PHASE" = x11 ]; then
   # Programs in a terminal with no keys of its own (xterm), and i3's own keys.
   x xterm-zsh      "i3 zsh"     "i3|super+Return|exec xterm"        -- xterm -e zsh
@@ -412,4 +412,22 @@ elif [ "$PHASE" = niri ]; then
   n niri-foot      "niri foot zsh"       "niri|super+t|Open a Terminal"     -- foot zsh
   # A foot key picked by its description: its demo sends a key under niri (niri's own keys are refused by design).
   n niri-foot-key  "niri foot zsh"       "foot|ctrl+shift+y|Spawns a new"   -- foot zsh
+elif [ "$PHASE" = labwc ]; then
+  # labwc's keys from tests/e2e/home/.config/labwc/rc.xml: one of its own, and one of labwc's built-in keys (its
+  # `<default/>`). No window: labwc has no query for it. No oracle: labwc prints none of its keys.
+  l labwc          "labwc"               "labwc|super+shift+x|e2e quit"
+  l labwc-default  "labwc"               "labwc|alt+F4|Close"
+  # keybind-find picks the own key and sends it with wtype; labwc runs it, which leaves its mark. The picker is split
+  # on whitespace, so its pattern has none.
+  if wanted labwc-send; then
+    rm -f "$XDG_RUNTIME_DIR/labwc-sent"
+    KEYBIND_FIND_PICKER='grep -m1 e2e.quit' timeout 30 "$KBF" >"$OUT/labwc-send.out" 2>"$OUT/labwc-send.err"
+    for _ in $(seq 50); do [ -s "$XDG_RUNTIME_DIR/labwc-sent" ] && break; sleep 0.1; done
+    if grep -qx 'e2e quit' "$XDG_RUNTIME_DIR/labwc-sent" 2>/dev/null; then
+      record labwc-send "ok	super+shift+x sent with wtype, and labwc ran its action"
+    else
+      record labwc-send "FAIL	labwc didn't run super+shift+x	$(tr '\n\t' '  ' < "$OUT/labwc-send.err" | cut -c1-300)"
+      FAILED=1
+    fi
+  fi
 fi

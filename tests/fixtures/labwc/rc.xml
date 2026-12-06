@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- keybind-find's labwc test fixture: synthetic. -->
+<labwc_config>
+  <keyboard>
+    <repeatRate>25</repeatRate>
+    <keybind key="W-1"><action name="GoToDesktop" to="1"/></keybind>
+    <!-- Launch -->
+    <keybind key="W-e"><action name="Execute" command="foot"/></keybind>
+    <keybind key="W-S-e">
+      <action name="Execute"><command>foot -e htop</command></action>
+    </keybind>
+    <!-- Left out: a long modifier name and an unknown key (labwc rejects both), two keys, Mod3. -->
+    <keybind key="Super-q"><action name="Exit"/></keybind>
+    <keybind key="W-Return2"><action name="Exit"/></keybind>
+    <keybind key="W-a-b"><action name="Close"/></keybind>
+    <keybind key="H-x"><action name="Close"/></keybind>
+    <!-- No key: skipped. -->
+    <keybind><action name="Close"/></keybind>
+    <!-- Windows -->
+    <default/>
+    <keybind key="W-a"/>
+    <keybind key="A-F4"><action name="Kill"/></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Frame">
+      <mousebind button="W-Left" action="Drag"><action name="Move"/></mousebind>
+    </context>
+  </mouse>
+</labwc_config>

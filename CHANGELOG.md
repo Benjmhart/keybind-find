@@ -5,6 +5,10 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- labwc: the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them: at `<default/>` or when no keybind is read, a key bound again replacing the earlier one, a keybind with no action removing its key. Found as the session's window manager under Wayland; no focused window is read.
+
 ## [1.4.1] - 2026-11-25
 
 ### Changed
