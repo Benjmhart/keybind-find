@@ -1,8 +1,8 @@
-# The e2e cases, sourced by harness.sh once per phase (PHASE=x11, awesome, openbox, wayland, niri, labwc, then
+# The e2e cases, sourced by harness.sh once per phase (PHASE=x11, awesome, qtile, openbox, wayland, niri, labwc, then
 # hyprland).
 # Each names its case, the providers that must answer (each with at least one bind), and one key from tests/e2e/home
-# that must be listed: "PROVIDER|KEY|part of its description[|scope=value,...]". x: under i3, or under awesome or
-# Openbox in its phase (the focused window found through xdotool); w: under sway; p NAME MODE: picks through a fake portal under a
+# that must be listed: "PROVIDER|KEY|part of its description[|scope=value,...]". x: under i3, or under awesome,
+# qtile or Openbox in its phase (the focused window found through xdotool); w: under sway; p NAME MODE: picks through a fake portal under a
 # faked GNOME session on sway's display (harness.sh `p`); n: under niri; d: one provider dumped directly, after a setup
 # command (its desktop can't run here); o NAME PROVIDER -- COMMAND: the program's own key report (COMMAND) checked
 # against `keybind-find dump PROVIDER` by oracle.py; l: under labwc (its phase); h: under Hyprland (its phase). The
@@ -385,6 +385,17 @@ end
 return table.concat(o, ";")'
   o awesome-oracle awesome -- dbus-send --session --dest=org.awesomewm.awful --type=method_call --print-reply \
     --reply-timeout=2000 / org.awesomewm.awful.Remote.Eval "string:$AWESOME_REPORT"
+elif [ "$PHASE" = qtile ]; then
+  # qtile on the same display, awesome stopped: its keys from the running qtile (`qtile cmd-obj -o root -f display_kb`;
+  # tests/e2e/home/.config/qtile/config.py binds them).
+  x qtile          "qtile zsh"    "qtile|super+shift+x|e2e quit"     -- xterm -e zsh
+  # A key two chords deep, listed as its sequence.
+  d qtile-chord qtile "qtile|super+z shift+n j|e2e nested down" -- true
+  # qtile's own report, not display_kb: the keys it has grabbed (`keys_map`, libqtile/core/manager.py:103,569-588 at
+  # v0.37.1) and, through each chord's `submappings`, the keys inside it, as a Python repr through the root's `eval`
+  # command (libqtile/command/base.py:269-281).
+  QTILE_REPORT='(lambda walk, ks: walk(walk, ks, ()))(lambda walk, ks, pre: [x for k in ks for x in [pre + ((list(k.modifiers), k.key),)] + (walk(walk, k.submappings, pre + ((list(k.modifiers), k.key),)) if hasattr(k, "submappings") else [])], list(self.keys_map.values()))'
+  o qtile-oracle qtile -- qtile cmd-obj -o root -f eval -a "$QTILE_REPORT"
 elif [ "$PHASE" = openbox ]; then
   # Openbox on the same display, i3 and awesome stopped: its keybinds from tests/e2e/home/.config/openbox/rc.xml. Openbox
   # prints no report of its bindings, so there is no oracle case.

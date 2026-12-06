@@ -538,9 +538,11 @@ const SESSIONS: &[(&str, &[&str])] = &[
     ("mate", &["mate", "marco", "metacity (marco)"]),
     // X11 only: its EWMH name (openbox/screen.c:209 at release-3.6.1), LXDE's and LXQt's too, which run Openbox.
     ("openbox", &["openbox"]),
+    // X11 only here (its Wayland backend isn't handled). Its EWMH name is `LG3D` unless the config sets `wmname`, so
+    // the `qtile` process or `DESKTOP_SESSION` names it.
+    ("qtile", &["qtile"]),
     // X11 window managers with no provider yet, so they are named rather than unknown.
     ("bspwm", &["bspwm"]),
-    ("qtile", &["qtile"]),
     ("herbstluftwm", &["herbstluftwm"]),
     ("dwm", &["dwm"]),
 ];
@@ -677,7 +679,7 @@ fn session_file_name(d: &str) -> &str {
     name.strip_suffix(".desktop").unwrap_or(name)
 }
 
-/// The window-manager provider for a session: only sway, Hyprland, niri, labwc, xmonad, KDE, Xfce, i3, GNOME, awesome, Openbox, herbstluftwm, Cinnamon and MATE have one. Nothing falls back to
+/// The window-manager provider for a session: only sway, Hyprland, niri, labwc, xmonad, KDE, Xfce, i3, GNOME, awesome, Openbox, herbstluftwm, Cinnamon, MATE and qtile have one. Nothing falls back to
 /// xmonad: a leftover `xmonad.keys` under i3 must not show.
 fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
     session.filter(|s| {
@@ -697,6 +699,7 @@ fn wm_provider(session: Option<&'static str>) -> Option<&'static str> {
                 | "herbstluftwm"
                 | "cinnamon"
                 | "mate"
+                | "qtile"
         )
     })
 }
@@ -3938,6 +3941,7 @@ mod tests {
             "herbstluftwm",
             "cinnamon",
             "mate",
+            "qtile",
         ];
         assert_eq!(wm_provider(None), None);
         // Xfce's Wayland session is unknown: no xfwm4 keys on another compositor.
@@ -3998,6 +4002,19 @@ mod tests {
             list("Metacity (Marco)"),
             ["mate", "espanso", "alacritty", "nvim", "sheets"]
         );
+        // And qtile. Its EWMH name is the config's `wmname`, `LG3D` unless set (qtile 0.37.1
+        // `libqtile/resources/default_config.py:227`, the fallback for every setting, `confreader.py:66-74`), which
+        // names no session: its process (`comm` `qtile`) or `DESKTOP_SESSION=qtile` (qtile.desktop) does.
+        assert_eq!(list("qtile")[0], "qtile");
+        for s in [
+            x11(&[], Some("LG3D"), &["qtile"]),
+            x11(&["DESKTOP_SESSION=qtile"], Some("LG3D"), &[]),
+        ] {
+            assert_eq!(
+                providers_for(wm_provider(s), Some("Alacritty"), Some("nvim"), &[]),
+                ["qtile", "espanso", "alacritty", "nvim", "sheets"]
+            );
+        }
     }
 
     #[test]

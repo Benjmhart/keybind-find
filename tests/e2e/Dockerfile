@@ -53,6 +53,8 @@ RUN pacman -S --noconfirm --needed herbstluftwm && pacman -Scc --noconfirm
 RUN pacman -S --noconfirm --needed cinnamon-desktop dconf && pacman -Scc --noconfirm
 # MATE's (marco 1.29.0, mate-settings-daemon 1.28.0, mate-control-center 1.28.2 at the snapshot) for the mate cases.
 RUN pacman -S --noconfirm --needed marco mate-settings-daemon mate-control-center && pacman -Scc --noconfirm
+# qtile (0.37.1 at the snapshot) for the qtile phase, on the X11 display.
+RUN pacman -S --noconfirm --needed qtile && pacman -Scc --noconfirm
 # sway ships with cap_sys_nice, which a container's capability set doesn't allow: its exec fails with EPERM.
 RUN setcap -r /usr/bin/sway
 # zellij 0.46.0, newer than the snapshot (which has 0.45.1): its keybinding presets are what keybind-find reads now; 0.45

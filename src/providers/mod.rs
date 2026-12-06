@@ -41,6 +41,7 @@ mod nvim;
 mod obsidian;
 mod openbox;
 mod pinned;
+mod qtile;
 mod qutebrowser;
 mod ranger;
 // `src/plugins.rs`, declared here because `main.rs` is not this story's to edit.
@@ -132,6 +133,7 @@ pub const KNOWN: &[&str] = &[
     "herbstluftwm",
     "cinnamon",
     "mate",
+    "qtile",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -239,6 +241,7 @@ fn other(name: &str, ctx: &Context) -> anyhow::Result<Sheet> {
         "niri" => niri::sheet(ctx),
         "openbox" => openbox::sheet(ctx),
         "herbstluftwm" => herbstluftwm::sheet(ctx),
+        "qtile" => qtile::sheet(ctx),
         _ if let Some(sheet) = plugins::sheet(name, ctx) => sheet,
         _ => anyhow::bail!(
             "unknown provider {name:?}; known providers: {}",

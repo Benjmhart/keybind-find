@@ -27,7 +27,8 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | awesome | its keys from the running awesome over D-Bus (the hotkeys its own popup shows), with each key's description and group | none for the stock config; your `rc.lua` must `require("awful")` ([below](#awesome)) |
 | Openbox (alone, or under LXDE or LXQt) | the keybinds of the `rc.xml` Openbox loaded, each with its actions, chains as key sequences, grouped under the comments that head them | none ([below](#openbox)) |
 | herbstluftwm | the keys the running herbstluftwm has bound (`herbstclient list_keybinds`), each with its command | none ([below](#herbstluftwm)) |
-| any other X11 window manager (qtile, dwm, …) | the focused window, so every app below works; not the window manager's own keys, but sxhkd's when it runs | an EWMH window manager (it sets `_NET_ACTIVE_WINDOW`) |
+| qtile | the keys the running qtile has bound (`qtile cmd-obj -o root -f display_kb`), each with its description, chords as key sequences | none on X11 ([below](#qtile)) |
+| any other X11 window manager (dwm, …) | the focused window, so every app below works; not the window manager's own keys, but sxhkd's when it runs | an EWMH window manager (it sets `_NET_ACTIVE_WINDOW`) |
 | niri | its binds from your `config.kdl` (following `include`), each with its `hotkey-overlay-title` or else its action, and the focused window from `niri msg` | none; niri's own binds are listed, not sent ([below](#niri)) |
 | labwc | the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them, grouped under the comments that head them | none; no focused window is read ([below](#labwc)) |
 | other Wayland compositors (river, wayfire, …) | espanso only: the focused window isn't read, so no app below | untested |
@@ -1081,6 +1082,25 @@ TABs, unescaped), and a key bound with an upper-case letter or a shifted symbol 
 written though herbstluftwm matches keys by their unshifted symbol, so it never fires there. A key bound both plain
 and as `Release-` is listed twice, and sending it runs both commands. Keys a `keymask` or `keys_inactive` rule turns
 off for the focused window are listed all the same, though they don't fire there.
+
+### qtile
+
+Under qtile on X11, keybind-find asks the running qtile for its keys through qtile's own command interface (`qtile
+cmd-obj -o root -f display_kb`, the table qtile prints of its key bindings), so it lists what your `config.py` bound,
+however it built the list; the config itself is never read or run by keybind-find. Each key is listed with its `desc=`
+(else `no description`) under `qtile`; nothing is run. A `KeyChord` is listed as its own key (`Enter NAME mode`) and
+each key inside it as the whole sequence (`super+x k`), its description headed by the chord's mode name. Modifiers show
+as `super` (`mod4`), `alt` (`mod1`), `ctrl` (`control`) and `shift`, and a key name in qtile's spelling as the X keysym
+it means (qtile ignores case: `f1` is `F1`, `H` is `h`). Left out, counted in one line: keys with a `mod2`, `mod3`,
+`mod5` or `lock` modifier (which can't be sent on X11), a key name keybind-find can't send (a keycode, a typo), and the
+keys inside a chord that is itself left out or whose name another chord at the same level shares.
+
+qtile's stock config names itself `LG3D` to X (its `wmname`), so the session is found from the running `qtile` or
+`DESKTOP_SESSION=qtile`. Without `qtile`, without qtile running for this display (its socket under `~/.cache/qtile/`),
+or when it doesn't answer in 2 s, that is one line naming the cause and the list goes on without qtile's keys. Under
+qtile's Wayland backend its keys aren't listed; the focused window's apps are, as under any compositor keybind-find
+doesn't know. Limits: a description holding a line break splits its row in qtile's table, so that key is left out and
+counted; a one-character symbol key (`"/"`) is listed by its keysym name, though qtile binds only the name (`"slash"`).
 
 ### labwc
 

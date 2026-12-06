@@ -11,6 +11,7 @@ every bind's key, after its `when` scopes), and KNOWN[provider] lists the known 
 with its reason (and "dump" for a key only keybind-find has). A known difference that no longer differs fails the case,
 so the list can't rot.
 """
+import ast
 import fnmatch
 import json
 import os
@@ -700,6 +701,31 @@ def herbstluftwm_report(text):
     return keys
 
 
+# --- qtile ------------------------------------------------------------------------------------------------------------
+# `qtile cmd-obj -o root -f eval` of the walk in tests/e2e/cases: a JSON string (cmd_obj.py:176-178 at v0.37.1) holding
+# a Python list of key sequences, each a tuple of (modifiers, key). qtile takes both ignoring case (xcbq.py:862-872,
+# core.py:502-507): modifiers in its own table, a one-letter key as its lower case, any other key as written. A modifier
+# keybind-find has no name for stays (`mod5`) for KNOWN.
+QTILE_MODS = {"mod4": "super", "mod1": "alt", "control": "ctrl", "shift": "shift"}
+
+
+def qtile_report(text):
+    """The walk's sequences as keys, chords joined by a space; anything else kept as `!line:…`."""
+    try:
+        seqs = ast.literal_eval(json.loads(text))
+    except (ValueError, SyntaxError, TypeError):
+        return {"!line:" + text.strip()[:200]}
+    keys = set()
+    for seq in seqs:
+        chords = []
+        for mods, key in seq:
+            mods = [QTILE_MODS.get(m.lower(), m.lower()) for m in mods]
+            key = key.lower() if isinstance(key, str) and len(key) == 1 else str(key)
+            chords.append("+".join([m for m in MOD_ORDER if m in mods] + [m for m in mods if m not in MOD_ORDER] + [key]))
+        keys.add(" ".join(chords))
+    return keys
+
+
 # --- cinnamon, mate ---------------------------------------------------------------------------------------------
 # oracle-gsettings.py's lines: GTK 3's own reading of each accelerator, MASK<TAB>KEYSYM, MASK GdkModifierType's bits
 # (gdk/gdktypes.h: shift 1, lock 2, control 4, mod1 8, mod2 16, mod3 32, mod4 64, mod5 128, super 1<<26, hyper 1<<27,
@@ -728,7 +754,8 @@ PAIRS = {"qutebrowser": "desc", "gimp": "action", "libreoffice": ("action", "des
 REPORTS = {"kitty": kitty_report, "wezterm": wezterm_report, "zellij": zellij_report, "awesome": awesome_report,
            "lf": lf_report, "nnn": nnn_report, "kakoune": kakoune_report, "qutebrowser": qutebrowser_report,
            "gimp": gimp_report, "libreoffice": libreoffice_report, "hyprland": hyprland_report,
-           "herbstluftwm": herbstluftwm_report, "cinnamon": gsettings_report, "mate": gsettings_report}
+           "herbstluftwm": herbstluftwm_report, "cinnamon": gsettings_report, "mate": gsettings_report,
+           "qtile": qtile_report}
 
 KNOWN = {
     "kitty": [
@@ -808,6 +835,12 @@ KNOWN = {
     "herbstluftwm": [
         ("*Mod2+*", "herbstluftwm.rs leaves out a Mod2 (Num Lock) modifier: keybind-find can't send it"),
         ("*Mod5+*", "herbstluftwm.rs leaves out a Mod5 modifier: keybind-find can't send it"),
+    ],
+    # The e2e config binds a mod5 key and two chords.
+    "qtile": [
+        ("*mod5+*", "qtile.rs leaves out a mod5 modifier: keybind-find can't send it"),
+        ("* Escape", "the Escape qtile adds to every chord (libqtile/config.py:110) has no command: display_kb, and so "
+                     "qtile.rs, doesn't list it"),
     ],
 }
 
@@ -1192,6 +1225,18 @@ def self_test():
     for k in ("super+q", "unparsed:<Hyper>x", "alt+Tab"):
         assert not [p for p, *_ in ck if fnmatch.fnmatchcase(k, p)], k
     assert REPORTS["mate"] is gsettings_report and "mate" not in KNOWN
+    # The walk's output from qtile 0.37.1 on the e2e config, plus a keycode key and stray output.
+    qt = qtile_report(json.dumps(
+        "[((['mod4', 'shift'], 'x'),), ((['Mod4', 'control'], 'R'),), ((['mod4', 'mod5'], 'y'),), "
+        "((['mod4'], 'z'), (['shift'], 'n'), ([], 'j')), ((['mod4'], 'z'), ([], 'Escape')), (([], 38),)]"))
+    assert qt == {"super+shift+x", "super+ctrl+r", "super+mod5+y", "super+z shift+n j", "super+z Escape", "38"}, qt
+    assert qtile_report("error: x\n") == {"!line:error: x"}
+    assert qtile_report(json.dumps("[(")) == {'!line:"[("'}
+    qk = KNOWN["qtile"]
+    for k in ("super+mod5+y", "super+z Escape", "super+z shift+n Escape"):
+        assert [p for p, *_ in qk if fnmatch.fnmatchcase(k, p)], k
+    for k in ("super+shift+x", "super+z shift+n j", "super+Escape"):
+        assert not [p for p, *_ in qk if fnmatch.fnmatchcase(k, p)], k
     print("oracle.py: self-test ok")
     return 0
 
