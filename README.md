@@ -1092,17 +1092,17 @@ however it built the list; the config itself is never read or run by keybind-fin
 each key inside it as the whole sequence (`super+x k`), its description headed by the chord's mode name. Modifiers show
 as `super` (`mod4`), `alt` (`mod1`), `ctrl` (`control`) and `shift`, and a key name in qtile's spelling as the X keysym
 it means (qtile ignores case: `f1` is `F1`, `H` is `h`). Left out, counted in one line: keys with a `mod2`, `mod3`,
-`mod5` or `lock` modifier (which can't be sent on X11), a key name keybind-find can't send (a keycode, a typo, or a name
-that is two keys told apart only by case, such as `Aacute`/`aacute`, of which qtile binds one), and the keys inside a
-chord that is itself left out or whose name another chord at the same level shares.
+`mod5` or `lock` modifier (which keybind-find can't send), a key name keybind-find can't send (a keycode, a typo, or a
+name that is two keys told apart only by case, such as `Aacute`/`aacute`, of which qtile binds one), and the keys inside
+a chord that is itself left out or whose name another chord at the same level shares.
 
 qtile's stock config names itself `LG3D` to X (its `wmname`), so the session is found from the running `qtile` or
 `DESKTOP_SESSION=qtile`. Without `qtile`, without qtile running for this display (its socket under `~/.cache/qtile/`),
 or when it doesn't answer in 2 s, that is one line naming the cause and the list goes on without qtile's keys. Under
 qtile's Wayland backend its keys aren't listed; the focused window's apps are, as under any compositor keybind-find
 doesn't know. Limits: a description holding a line break splits its row in qtile's table, so that key is left out and
-counted; a one-character symbol key (`"/"`) is listed by its keysym name, though qtile binds only the name (`"slash"`);
-and a keysym newer than qtile's own table (`XF86RFKill`, say) is listed though qtile binds nothing for it.
+its rows counted; a one-character symbol key (`"/"`) is listed by its keysym name, though qtile binds only the name
+(`"slash"`); and a keysym newer than qtile's own table (`XF86RFKill`, say) is listed though qtile binds nothing for it.
 
 ### labwc
 

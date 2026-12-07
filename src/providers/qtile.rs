@@ -126,7 +126,12 @@ impl Row {
         if !self.command.is_empty() {
             return None;
         }
-        let name = self.desc.strip_prefix("Enter ")?.strip_suffix(" mode")?;
+        // The keys' Mode column is trimmed, so a name ending in spaces must be too.
+        let name = self
+            .desc
+            .strip_prefix("Enter ")?
+            .strip_suffix(" mode")?
+            .trim_end();
         Some(match (self.mode.as_str(), name) {
             ("<root>", "<unnamed>") => String::new(),
             ("<root>", _) => name.into(),
@@ -457,6 +462,9 @@ mod tests {
             ["twin", "k", "", "up()", "in twin"],
             // A key's own row whose description looks like a chord's is a key.
             ["<root>", "e", "mod4", "spawn('x')", "Enter my mode"],
+            // A chord name ending in a space: its keys' Mode column is trimmed.
+            ["<root>", "r", "mod4", "", "Enter resize  mode"],
+            ["resize", "k", "", "up()", "in resize"],
         ]))
         .unwrap();
         assert_eq!(
@@ -475,6 +483,8 @@ mod tests {
                 ("super+v", "Enter twin mode"),
                 ("super+w", "Enter twin mode"),
                 ("super+e", "Enter my mode"),
+                ("super+r", "Enter resize  mode"),
+                ("super+r k", "resize: in resize"),
             ]
         );
         assert_eq!(
@@ -691,6 +701,9 @@ screens = [Screen()]
             cmd.env("DISPLAY", &display)
                 .env("HOME", dir)
                 .env_remove("XDG_CACHE_HOME")
+                .env_remove("XDG_CONFIG_HOME")
+                .env_remove("XDG_DATA_HOME")
+                .env_remove("XDG_STATE_HOME")
                 .env_remove("WAYLAND_DISPLAY");
         };
         let mut start = Command::new("qtile");
