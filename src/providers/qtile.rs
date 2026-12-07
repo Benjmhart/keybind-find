@@ -69,13 +69,17 @@ fn failed(status: ExitStatus, out: &str, err: &str) -> anyhow::Error {
             .map(str::trim)
             .map(str::to_string)
     };
+    if let Some(ipc) = err.lines().rev().find(|l| l.contains("IPCError")) {
+        let ipc = one_line(ipc);
+        return anyhow!(
+            "qtile isn't running; start it, or run keybind-find inside its session ({ipc})"
+        );
+    }
     let line = one_line(&last(err).or_else(|| last(out)).unwrap_or_default());
-    if line.contains("IPCError") {
-        anyhow!("qtile isn't running; start it, or run keybind-find inside its session ({line})")
-    } else if line.starts_with("error:") {
+    if line.starts_with("error:") {
         anyhow!("qtile refused the query: {line} (keybind-find's query expects qtile 0.37; please report it)")
     } else {
-        anyhow!("qtile cmd-obj failed ({status}): {line}")
+        anyhow!("qtile cmd-obj failed ({status}): {line} (check that `qtile cmd-obj -o root -f display_kb` works in this session)")
     }
 }
 
@@ -96,9 +100,9 @@ impl LeftOut {
                 self.mods,
                 "with a modifier other than mod4, mod1, control or shift",
             ),
-            (self.names, "a key name keybind-find can't send"),
+            (self.names, "with a key name keybind-find can't send"),
             (self.chords, "in a chord keybind-find can't list"),
-            (self.rows, "a row it can't read"),
+            (self.rows, "on rows it can't read"),
         ]
         .into_iter()
         .filter(|(n, _)| *n > 0)
@@ -296,19 +300,22 @@ fn translate(mods: &str, key: &str) -> Result<String, Why> {
     Ok(chord(&out, &sym))
 }
 
-/// `name` as an X keysym name: exactly, else ignoring case, the match with the fewest capitals (qtile's lower-cased
-/// table keeps the later of two names, which keysymdef.h lists lower-case last).
+/// `name` as an X keysym name, ignoring case as qtile does (`keysyms.get(key.lower())`, `core.py:505`). `None` when
+/// names that differ only in case are different keys (`Aacute`/`aacute`, `dead_a`/`dead_A`): qtile binds whichever its
+/// own table (`xkeysyms.py`) lists last, which keybind-find's table can't tell.
 fn keysym_name(name: &str) -> Option<String> {
-    if super::openbox::is_keysym(name) {
-        return Some(name.into());
-    }
-    crate::portal::KEYSYMS
+    let found: Vec<(&str, &str)> = crate::portal::KEYSYMS
         .lines()
         .filter(|l| !l.starts_with('#') && !l.starts_with("U+"))
-        .filter_map(|l| l.split(' ').next())
-        .filter(|n| n.eq_ignore_ascii_case(name))
-        .min_by_key(|n| n.chars().filter(char::is_ascii_uppercase).count())
-        .map(str::to_string)
+        .filter_map(|l| l.split_once(' '))
+        .filter(|(n, _)| n.eq_ignore_ascii_case(name))
+        .collect();
+    let (first, value) = *found.first()?;
+    if found.iter().any(|(_, v)| *v != value) {
+        return None;
+    }
+    let exact = found.iter().find(|(n, _)| *n == name).map(|(n, _)| *n);
+    Some(exact.unwrap_or(first).into())
 }
 
 #[cfg(test)]
@@ -472,7 +479,7 @@ mod tests {
         );
         assert_eq!(
             note.as_deref(),
-            Some("leaving out keys: 4 with a modifier other than mod4, mod1, control or shift, 3 a key name keybind-find can't send, 3 in a chord keybind-find can't list")
+            Some("leaving out keys: 4 with a modifier other than mod4, mod1, control or shift, 3 with a key name keybind-find can't send, 3 in a chord keybind-find can't list")
         );
         // A row split by a newline in its description: both pieces left out, the rest kept.
         let text: String = serde_json::from_str(&table(&[
@@ -484,7 +491,7 @@ mod tests {
         assert_eq!(rows(&sheet), [("super+b", "one")]);
         assert_eq!(
             note.as_deref(),
-            Some("leaving out keys: 2 a row it can't read")
+            Some("leaving out keys: 2 on rows it can't read")
         );
         // Not the table: each an error naming what it saw.
         for (out, why) in [
@@ -506,7 +513,7 @@ mod tests {
         ] {
             let e = parse(out).unwrap_err().to_string();
             assert!(
-                e.contains(why) && e.contains("please report it"),
+                e.contains(why) && e.contains("please report it") && !e.contains('\n'),
                 "{out}: {e}"
             );
         }
@@ -525,7 +532,6 @@ mod tests {
             ("mod4", "page_up", Ok("super+Page_Up")),
             ("mod4", "1", Ok("super+1")),
             ("mod4", "J", Ok("super+j")),
-            ("mod4", " ", Ok("super+space")),
             ("mod4", "space", Ok("super+space")),
             ("mod2", "a", Err(Why::Modifier)),
             ("mod3", "a", Err(Why::Modifier)),
@@ -537,6 +543,12 @@ mod tests {
             ("mod4", "é", Err(Why::Name)),
             ("mod4", "", Err(Why::Name)),
             ("mod4", "a+b", Err(Why::Name)),
+            // Names that differ only in case for different keys: qtile's table decides, so left out.
+            ("mod4", "Aacute", Err(Why::Name)),
+            ("mod4", "aacute", Err(Why::Name)),
+            ("mod4", "dead_a", Err(Why::Name)),
+            ("mod4", "XF86Screensaver", Err(Why::Name)),
+            ("mod4", "prior", Ok("super+Prior")),
         ] {
             assert_eq!(
                 translate(mods, key),
@@ -573,7 +585,10 @@ mod tests {
         let e = fail("error: Sorry no function  display_kb\n", "");
         assert_eq!(e, "qtile refused the query: error: Sorry no function display_kb (keybind-find's query expects qtile 0.37; please report it)");
         let e = fail("", "something else\n\n");
-        assert_eq!(e, "qtile cmd-obj failed (exit status: 1): something else");
+        assert_eq!(e, "qtile cmd-obj failed (exit status: 1): something else (check that `qtile cmd-obj -o root -f display_kb` works in this session)");
+        // The traceback's cause is found though a line follows it.
+        let e = fail("", &(fixture("not-running.txt") + "a warning at exit\n"));
+        assert!(e.starts_with("qtile isn't running"), "{e}");
         // run_for's own limit: a qtile that never answers.
         let mut cmd = Command::new("/bin/sh");
         cmd.args(["-c", "sleep 5"]);

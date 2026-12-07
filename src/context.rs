@@ -3457,8 +3457,10 @@ mod tests {
             ("GNOME-Classic:GNOME", Some("gnome")),
             ("X-Cinnamon", None),
             ("MATE", None),
-            // X11-only names are no Wayland session, even left over in the environment.
+            // X11-only names are no Wayland session, even left over in the environment; qtile's Wayland backend has
+            // no provider either.
             ("xmonad", None),
+            ("qtile", None),
             ("i3:GNOME", Some("gnome")),
         ] {
             let d = format!("XDG_CURRENT_DESKTOP={desktop}");
