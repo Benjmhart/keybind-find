@@ -1,0 +1,67 @@
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/site-packages/libqtile/ipc.py", line 158, in async_send
+    reader, writer = await asyncio.wait_for(
+                     ^^^^^^^^^^^^^^^^^^^^^^^
+        asyncio.open_unix_connection(path=self.socket_path), timeout=3
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/lib/python3.14/asyncio/tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/usr/lib/python3.14/asyncio/streams.py", line 97, in open_unix_connection
+    transport, _ = await loop.create_unix_connection(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        lambda: protocol, path, **kwds)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/asyncio/unix_events.py", line 253, in create_unix_connection
+    await self.sock_connect(sock, path)
+  File "/usr/lib/python3.14/asyncio/selector_events.py", line 643, in sock_connect
+    return await fut
+           ^^^^^^^^^
+  File "/usr/lib/python3.14/asyncio/selector_events.py", line 651, in _sock_connect
+    sock.connect(address)
+    ~~~~~~~~~~~~^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/sbin/qtile", line 8, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/usr/lib/python3.14/site-packages/libqtile/scripts/main.py", line 77, in main
+    func(options)
+    ~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/libqtile/scripts/cmd_obj.py", line 176, in cmd_obj
+    ret = run_function(obj, args.function, args.args, args.kwargs)
+  File "/usr/lib/python3.14/site-packages/libqtile/scripts/cmd_obj.py", line 130, in run_function
+    ret = client.call(funcname, *args, **kwargs, lifted=True)
+  File "/usr/lib/python3.14/site-packages/libqtile/command/client.py", line 102, in call
+    if name not in self.commands:
+                   ^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/libqtile/command/client.py", line 122, in commands
+    return self._command.execute(command_call, (), {})
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/libqtile/command/interface.py", line 235, in execute
+    status, result = self._client.send(
+                     ~~~~~~~~~~~~~~~~~^
+        (call.parent.selectors, call.name, args, kwargs, call.lifted)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/lib/python3.14/site-packages/libqtile/ipc.py", line 149, in send
+    return asyncio.run(self.async_send(msg))
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/asyncio/runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/asyncio/runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/asyncio/base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/site-packages/libqtile/ipc.py", line 162, in async_send
+    raise IPCError(f"Could not open {self.socket_path}")
+libqtile.ipc.IPCError: Could not open /tmp/h/.cache/qtile/qtilesocket.:5

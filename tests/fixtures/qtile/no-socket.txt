@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/usr/sbin/qtile", line 8, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/usr/lib/python3.14/site-packages/libqtile/scripts/main.py", line 77, in main
+    func(options)
+    ~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/libqtile/scripts/cmd_obj.py", line 156, in cmd_obj
+    sock_file = args.socket or find_sockfile()
+                               ~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/site-packages/libqtile/ipc.py", line 66, in find_sockfile
+    raise IPCError("Could not find socket file.")
+libqtile.ipc.IPCError: Could not find socket file.

@@ -33,7 +33,9 @@ Please report security problems privately, through GitHub's private vulnerabilit
     sends is a fixed snippet in keybind-find that only reads `awful.key.hotkeys`, with nothing of yours put into it, and
     the reply is hex-decoded text, never run; with no `DBUS_SESSION_BUS_ADDRESS`, some libdbus builds start a session
     bus of their own for it), `herbstclient` (`list_keybinds` under herbstluftwm: it asks the running herbstluftwm for
-    the keys it has bound; their commands are shown as text, never run), `dconf` (`list
+    the keys it has bound; their commands are shown as text, never run), `qtile` (`cmd-obj -o root -f display_kb` under
+    qtile: it asks the running qtile, over its own socket, for its table of key bindings, which only reads; the table is
+    shown as text, never run, and your `config.py` is never read or run by keybind-find), `dconf` (`list
     /org/mate/desktop/keybindings/` under MATE: it lists the names of your custom shortcuts, which `gsettings` then
     reads; their commands are shown as text, never run), `lf` (`-remote "query <pid> maps"` and
     `cmaps`, which ask the focused lf for its key

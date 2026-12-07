@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs inside the e2e image (tests/e2e/run starts it): builds keybind-find from /src, then for each case in `cases`
-# starts the program for real (X11: Xvfb + i3, then awesome, Openbox and herbstluftwm; Wayland: headless sway, then niri, labwc
+# starts the program for real (X11: Xvfb + i3, then awesome, qtile, Openbox and herbstluftwm; Wayland: headless sway, then niri, labwc
 # and Hyprland), waits until it has focus, runs `keybind-find dump` and checks it with check.py. Prints a table; exits 1 if
 # any case failed or was skipped (but a run naming no cases skips the hyprland phase without failing on a host with no
 # GPU render node it can use).
@@ -512,6 +512,35 @@ if wanted awesome-phase || [[ " ${CASES:-} " == *" awesome"* ]]; then
   kill "$AWESOME" 2>/dev/null
   timeout 5 tail --pid="$AWESOME" -f /dev/null || kill -9 "$AWESOME" 2>/dev/null
   wait "$AWESOME" 2>/dev/null
+  stop_daemons
+fi
+
+# --- X11: qtile on the same display -------------------------------------------------------------------------------
+# Its config is tests/e2e/home/.config/qtile/config.py. qtile answers its command interface (a socket under
+# ~/.cache/qtile, named for the display) once the config has loaded: the cases wait until its `e2e quit` key is listed.
+# Only when the phase or a qtile case is wanted.
+if wanted qtile-phase || [[ " ${CASES:-} " == *" qtile"* ]]; then
+  stop_daemons
+  qtile start -c "$HOME/.config/qtile/config.py" >"$OUT/qtile.log" 2>&1 &
+  QTILE=$!
+  up=""
+  # Bounded: at most 100 tries of 2 s each, and over as soon as qtile exits.
+  for _ in $(seq 100); do
+    timeout 2 qtile cmd-obj -o root -f display_kb 2>/dev/null | grep -q 'e2e quit' && { up=1; break; }
+    kill -0 "$QTILE" 2>/dev/null || break
+    sleep 0.1
+  done
+  if [ -n "$up" ]; then
+    PHASE=qtile . "$E/cases"
+  else
+    record qtile-phase "FAIL	qtile didn't start	$(tail -c 300 "$OUT/qtile.log" | tr '\n\t' '  ')"
+    FAILED=1
+  fi
+  # Stopped as Openbox is: up to 5 s, then killed; a survivor fails the run.
+  kill "$QTILE" 2>/dev/null
+  timeout 5 tail --pid="$QTILE" -f /dev/null || kill -9 "$QTILE" 2>/dev/null
+  wait "$QTILE" 2>/dev/null
+  pkill -9 -x qtile 2>/dev/null && { record qtile-stop "FAIL	a qtile survived the phase"; FAILED=1; }
   stop_daemons
 fi
 

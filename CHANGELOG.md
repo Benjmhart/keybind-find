@@ -11,6 +11,7 @@ All notable changes to keybind-find are listed here. The format follows
 - Hyprland: checked end to end against a real Hyprland 0.57.0 (headless, in the e2e image, on the host's GPU render node): a key of its config, the focused window, and the key of every bind against Hyprland's own `hyprctl binds`. Not yet tried on a real Hyprland desktop.
 - Cinnamon and MATE: their window, desktop and media-key shortcuts and your custom shortcuts, from `gsettings` as GNOME's are (MATE's custom shortcuts found with `dconf list`), each as the session's window manager on X11; checked end to end against the desktops' own settings libraries (cinnamon-desktop 6.6.2, marco 1.29.0, mate-settings-daemon 1.28.0).
 - herbstluftwm: the keys the running herbstluftwm has bound, from `herbstclient list_keybinds`, each with its command; checked end to end against herbstluftwm 0.9.6's own list.
+- qtile: the keys the running qtile has bound (X11), from `qtile cmd-obj -o root -f display_kb`, each with its description, chords as key sequences; checked end to end against qtile 0.37.1's own key table.
 
 ## [1.4.1] - 2026-11-25
 
