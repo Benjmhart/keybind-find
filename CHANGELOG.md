@@ -5,6 +5,8 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-06
+
 ### Added
 
 - labwc: the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them: at `<default/>` or when no keybind is read, a key bound again replacing the earlier one, a keybind with no action removing its key. Found as the session's window manager under Wayland; no focused window is read.
@@ -164,7 +166,8 @@ Everything below is new.
 
 - `config.toml` rebinds keybind-find's own picker keys (run, text search, undo, key search, scope); its own keys are listed too.
 
-[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.4.1...staging
+[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.0...staging
+[1.5.0]: https://github.com/Benjmhart/keybind-find/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Benjmhart/keybind-find/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Benjmhart/keybind-find/compare/v1.2.0...v1.4.0
 [1.2.0]: https://github.com/Benjmhart/keybind-find/compare/v1.1.2...v1.2.0
