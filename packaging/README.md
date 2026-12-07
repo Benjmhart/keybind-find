@@ -16,7 +16,7 @@ points for a packager.
 
 Fedora COPR, openSUSE OBS, Void and others: not done here; contributions welcome.
 
-The AUR recipes are at 1.4.1 with real checksums (2026-11-25): both build with `makepkg -s` in a clean `archlinux`
+The AUR recipes are at 1.5.0 with real checksums (2026-12-07): both build with `makepkg -s` in a clean `archlinux`
 container and run (`check()` runs the whole test suite, in parallel); `namcap` (checked at 1.1.2) warns that Rust links `ld-linux` unused on `keybind-find` and, on
 `keybind-find-bin`'s PKGBUILD, "Reference to x86_64 should be changed to $CARCH" (the asset name is literal). The
 ebuild and `RFP.txt` are still at 1.0.0.
