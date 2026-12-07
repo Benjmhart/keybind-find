@@ -240,6 +240,9 @@ x() {
   # Everything comes from the image: a missing program means the image is wrong, so a skip fails the run.
   command -v "$1" >/dev/null || { record "$name" "skip	$1 is not installed"; FAILED=1; return; }
   local before; before=$(xdotool getactivewindow 2>/dev/null)
+  # A window manager stopped by an earlier phase can leave _NET_ACTIVE_WINDOW naming a window that is gone, and the X
+  # server may give that id to this case's window: a gone window is no "before".
+  xprop -id "$before" WM_STATE >/dev/null 2>&1 || before=""
   setsid "$@" >"$OUT/$name.app.log" 2>&1 &
   local pid=$! w=""
   for _ in $(seq 150); do
