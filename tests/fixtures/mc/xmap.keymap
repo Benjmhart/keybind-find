@@ -3,7 +3,7 @@
 ExtendedKeyMap = bogus; f2; ctrl-y
 
 [filemanager:xmap]
-Hello = z
+Undo = z
 
 # The editor's ctrl-x is WordRight's (earlier): mc never reaches [editor:xmap].
 [editor:xmap]
