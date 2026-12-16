@@ -560,7 +560,7 @@ fn fish(out: &str) -> (Sheet, usize) {
         if desc.trim().is_empty() {
             continue;
         }
-        let desc = printable(&desc);
+        let desc = printable(&one_line(&desc));
         found.push((preset, key, mode, desc));
     }
     for (preset, key, mode, desc) in &found {
@@ -575,6 +575,24 @@ fn fish(out: &str) -> (Sheet, usize) {
         push(&mut sheet, "line editing", b);
     }
     (sheet, skipped)
+}
+
+/// A multi-line command (fish's own vi preset binds Escape to an indented `if` block,
+/// share/functions/fish_vi_key_bindings.fish:341-353 at 4.9.3) as one line: lines trimmed and joined with `; `, as
+/// fish itself accepts them, or with a space after a line that continues (`|`, `&&`, `\`).
+fn one_line(s: &str) -> String {
+    let mut out = String::new();
+    for line in s.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if !out.is_empty() {
+            out.push_str(if out.ends_with(['|', '&']) { " " } else { "; " });
+        }
+        out.push_str(line);
+        if out.ends_with('\\') {
+            out.pop();
+            out.push(' ');
+        }
+    }
+    out.trim_end().to_string()
 }
 
 /// Control characters (from a command's own `\e`) written visibly, so a description stays one readable line.
@@ -1212,6 +1230,16 @@ mod tests {
         assert_eq!(skipped, 2);
         let i = get(&s, "line editing", "i");
         assert_eq!(i[0].desc, "repaint-mode, then insert mode");
+        // fish's vi preset Escape, as fish 4.9.3 `bind` prints it: one line, not `\x0a` and indentation.
+        let (vi, _) = fish(concat!(
+            r"bind --preset -M insert -m default escape \n\ \ if\ commandline\ -P\n\ \ \ \ ",
+            r"commandline\ -f\ cancel\n\ \ else\n\ \ \ \ set\ x\ \(ls\ \|\n\ \ \ \ \ \ wc\)\n\ \ end\n\ \ ",
+            "\n"
+        ));
+        assert_eq!(
+            desc(&vi, "line editing", "Escape"),
+            "if commandline -P; commandline -f cancel; else; set x (ls | wc); end, then default mode"
+        );
         assert_eq!(desc(&s, "line editing", "j k"), "default mode");
         assert!(
             get(&s, "line editing", "ctrl+e").is_empty(),
