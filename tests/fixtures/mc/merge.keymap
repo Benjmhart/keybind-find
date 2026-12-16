@@ -9,7 +9,7 @@ Quit = f10; f9
 # Replaced in place: Help stays before Delete, so it takes f8 from it.
 Help = f1; f8
 # New, after the defaults.
-MyAction = ctrl-alt-q ; ctrl-alt-w
+Undo = ctrl-alt-q ; ctrl-alt-w
 
 [editor]
 ExtendedKeyMap =
@@ -20,4 +20,4 @@ Save = s
   # An indented comment, and a blank line follow.
 
 [filemanager:xmap]
-Unknown = no-such-key
+Redo = no-such-key

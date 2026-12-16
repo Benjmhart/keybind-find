@@ -505,7 +505,9 @@ section shows on the first, as mc uses the first. Keys in a `:xmap` section foll
 (`ExtendedKeyMap`, `ctrl+x c`): the first of its keys that no earlier action in that section has. When every one is
 taken, as `WordRight` takes the editor's `ctrl-x` by default, mc never opens the map and its keys aren't listed (a key
 bound in a section mc consults first, such as `[panel]` before `[filemanager]`, isn't checked). A line mc's keyfile reader can't read ends the file there, with a
-one-line note; a misspelt action is listed as written; key names keybind-find can't name (including ones mc can't read,
+one-line note. An action name mc doesn't know (a misspelling, or `Rescan`, `MacroExecute` and `Mail` in mc's own
+defaults) is left out and takes no key, as mc ignores it; a section mc doesn't load (an old `[main]`, a
+`[Filemanager]`: names are exact) is left out with a one-line note naming it; key names keybind-find can't name (including ones mc can't read,
 such as the `ctr-a` in mc's own default keymap) are left out and counted in one line.
 
 Not seen: a keymap given with `mc -K`, and `MC_KEYMAP` or `MC_DATADIR` set only in the shell that started mc

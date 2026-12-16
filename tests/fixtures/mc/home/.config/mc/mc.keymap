@@ -1,5 +1,5 @@
 # Synthetic: the default user keymap.
 [filemanager]
-UserDefault = alt-u
+Ruler = alt-u
 # Over the system file's.
-System = alt-w
+Sort = alt-w

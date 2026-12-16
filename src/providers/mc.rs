@@ -21,6 +21,32 @@ const PINNED: &str = include_str!(concat!(
 ));
 /// `PINNED`'s version.
 const VERSION: &str = "4.8.33";
+/// mc 4.8.33's action names (`lib/keybind.c`'s `command_names`): mc binds a keymap action only when it's one of these.
+// ponytail: 4.8.33's names; an action a later mc adds is left out until its table is pinned too.
+const ACTIONS: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/data/mc/4.8.33.actions"
+));
+/// The sections mc loads (`keymap_load`, `src/keymap.c:894-913`; names from `lib/keybind.h:9-24`), exact: GLib's
+/// group names are case-sensitive.
+const SECTIONS: [&str; 16] = [
+    "filemanager",
+    "filemanager:xmap",
+    "panel",
+    "dialog",
+    "menu",
+    "input",
+    "listbox",
+    "radio",
+    "tree",
+    "help",
+    "chattr",
+    "editor",
+    "editor:xmap",
+    "viewer",
+    "viewer:hex",
+    "diffviewer",
+];
 
 /// mc's `DATADIR` and `SYSCONFDIR` as distros build it.
 const SHARE: &str = "/usr/share/mc";
@@ -80,6 +106,18 @@ fn sheet_with(
             }
         }
     }
+    let ignored: Vec<String> = keymap
+        .iter()
+        .filter(|(s, _)| !SECTIONS.contains(&s.as_str()))
+        .map(|(s, _)| format!("[{s}]"))
+        .collect();
+    if !ignored.is_empty() {
+        notes.push(format!(
+            "leaving out section(s) mc doesn't read: {}",
+            ignored.join(", ")
+        ));
+    }
+    keymap.retain(|(s, _)| SECTIONS.contains(&s.as_str()));
     let (sheet, keys, sections) = build(&keymap);
     if keys + sections > 0 {
         notes.push(format!(
@@ -239,7 +277,6 @@ fn merge(keymap: &mut Keymap, read: Keymap) {
 /// section isn't listed again (mc's lookup takes the first). A `:xmap` section's keys follow the first key its parent
 /// binds to `ExtendedKeyMap` (none when an earlier action has it: mc never reaches that map). Also the keys with no
 /// name here, and the `:xmap` sections left out for want of a prefix.
-// ponytail: an action name mc doesn't know (it ignores those) is listed as written; there's no action table here.
 // ponytail: keys compared in key notation, not mc's key codes: `ctrl-A` and `ctrl-shift-a` (one code in mc) are two
 // keys here, and `shift-tab` and `backtab` (two codes) one.
 fn build(keymap: &Keymap) -> (Sheet, usize, usize) {
@@ -283,10 +320,13 @@ fn build(keymap: &Keymap) -> (Sheet, usize, usize) {
 }
 
 /// A section's keys in order with the action each is bound to, a key going to the first action that names it; and
-/// the number of key names with no translation.
+/// the number of key names with no translation. An action mc doesn't know is passed over, keys and all, as
+/// `load_keymap_from_section` (`src/keymap.c:694-695`) passes it over: mc's own defaults name three (`Rescan`,
+/// `MacroExecute`, `Mail`).
 fn bound(actions: &[(String, String)]) -> (Vec<(String, &str)>, usize) {
     let (mut binds, mut left, mut seen) = (Vec::new(), 0, HashSet::new());
-    for (action, value) in actions {
+    let known = |a: &str| ACTIONS.lines().any(|n| n.eq_ignore_ascii_case(a));
+    for (action, value) in actions.iter().filter(|(a, _)| known(a)) {
         for name in value.split(';').map(str::trim).filter(|n| !n.is_empty()) {
             match notation(name) {
                 None => left += 1,
@@ -653,11 +693,7 @@ mod tests {
         assert!(notes.is_empty(), "{notes:?}");
         // The system file over the share one, both over the defaults; the user's after.
         assert_eq!(keys(&s, "filemanager", "Help"), ["F12"]);
-        for (action, key) in [
-            ("Share", "F13"),
-            ("System", "alt+w"),
-            ("UserDefault", "alt+u"),
-        ] {
+        for (action, key) in [("Date", "F13"), ("Sort", "alt+w"), ("Ruler", "alt+u")] {
             assert_eq!(keys(&s, "filemanager", action), [key], "{action}");
         }
         let datadir = fixture("datadir").display().to_string();
@@ -668,7 +704,7 @@ mod tests {
             &env_with(&[("MC_DATADIR", datadir)]),
         )
         .unwrap();
-        assert_eq!(keys(&s, "filemanager", "DataDir"), ["alt+z"]);
+        assert_eq!(keys(&s, "filemanager", "Bookmark"), ["alt+z"]);
         // /etc/mc's file isn't read: its Help = f12 is gone.
         assert_eq!(keys(&s, "filemanager", "Help"), ["F11"]);
         // The upstream emacs keymap as the user's: it parses and lays over.
@@ -684,7 +720,7 @@ mod tests {
             notes,
             ["leaving out 1 key(s) keybind-find can't name and 0 `:xmap` section(s) no key opens (no ExtendedKeyMap key the section above keeps)"]
         );
-        assert!(keys(&s, "filemanager", "UserDefault").is_empty());
+        assert!(keys(&s, "filemanager", "Ruler").is_empty());
         assert_eq!(keys(&s, "editor", "Store"), ["alt+w"]);
         // Its Paste = ctrl-y loses to DeleteLine, earlier in mc's [editor]: as in mc.
         assert!(keys(&s, "editor", "Paste").is_empty());
@@ -710,7 +746,7 @@ mod tests {
         assert!(keys(&s, "filemanager", "Delete").is_empty());
         // A new action comes after the defaults.
         let fm = &s.binds["filemanager"];
-        let mine = fm.iter().position(|b| b.action == "MyAction").unwrap();
+        let mine = fm.iter().position(|b| b.action == "Undo").unwrap();
         assert_eq!(fm[mine].key, "ctrl+alt+q");
         assert_eq!(fm.last().unwrap().key, "ctrl+alt+w");
         let quit_quiet = fm.iter().position(|b| b.action == "QuitQuiet").unwrap();
@@ -731,7 +767,7 @@ mod tests {
         merge(&mut keymap, keyfile(&read).unwrap());
         let (s, keys_left, sections_left) = build(&keymap);
         // The first key the parent binds to ExtendedKeyMap: not `bogus` (no name), not f2 (UserMenu's).
-        assert_eq!(keys(&s, "filemanager:xmap", "Hello"), ["ctrl+y z"]);
+        assert_eq!(keys(&s, "filemanager:xmap", "Undo"), ["ctrl+y z"]);
         let xmap = &s.binds["filemanager:xmap"];
         assert!(
             xmap.iter().all(|b| b.key.starts_with("ctrl+y ")),
@@ -742,8 +778,50 @@ mod tests {
         assert!(!s.binds.contains_key("viewer:xmap"));
         assert_eq!((keys_left, sections_left), (1, 1));
         // The action name in any case, as mc reads it.
-        let (s, _, _) = build(&keyfile("[a]\nextendedKEYmap = ctrl-y\n[a:xmap]\nX = z\n").unwrap());
-        assert_eq!(keys(&s, "a:xmap", "X"), ["ctrl+y z"]);
+        let (s, _, _) = build(
+            &keyfile("[filemanager]\nextendedKEYmap = ctrl-y\n[filemanager:xmap]\nundo = z\n")
+                .unwrap(),
+        );
+        assert_eq!(keys(&s, "filemanager:xmap", "undo"), ["ctrl+y z"]);
+    }
+
+    #[test]
+    fn what_mc_ignores() {
+        // mc's own `[tree]` names `Rescan`, an action it doesn't have: it doesn't keep f2 and ctrl-r from `Reread`.
+        let mut keymap = keyfile(PINNED).unwrap();
+        merge(
+            &mut keymap,
+            keyfile("[tree]\nReread = f2; ctrl-r\n").unwrap(),
+        );
+        let (s, _, _) = build(&keymap);
+        assert!(keys(&s, "tree", "Rescan").is_empty());
+        assert_eq!(keys(&s, "tree", "Reread"), ["F2", "ctrl+r"]);
+        // A misspelt action isn't listed and takes no key; a name in another case is mc's own.
+        let (s, keys_left, _) =
+            build(&keyfile("[panel]\nCopyy = f5; no-such-key\nmovesingle = f5\n").unwrap());
+        assert_eq!(keys(&s, "panel", "movesingle"), ["F5"]);
+        assert_eq!((s.binds["panel"].len(), keys_left), (1, 0));
+        // Sections mc doesn't load (an old `[main]`, a `[Filemanager]`: names are exact) are left out, with a note.
+        let file = crate::test_tmp().join(format!("kbf-mc-sections-{}.keymap", std::process::id()));
+        std::fs::write(
+            &file,
+            "[main]\nCopy = f9\n[main:xmap]\nUndo = u\n[Filemanager]\nCopy = f9\n[panel]\nUndo = f9\n",
+        )
+        .unwrap();
+        let named = file.display().to_string();
+        let none = fixture("nowhere");
+        let (s, notes) =
+            sheet_with(PINNED, &none, &none, &env_with(&[("MC_KEYMAP", named)])).unwrap();
+        let _ = std::fs::remove_file(&file);
+        assert!(!s
+            .binds
+            .keys()
+            .any(|k| k.starts_with("main") || k == "Filemanager"));
+        assert_eq!(keys(&s, "panel", "Undo"), ["F9"]);
+        assert_eq!(
+            notes,
+            ["leaving out section(s) mc doesn't read: [main], [main:xmap], [Filemanager]"]
+        );
     }
 
     #[test]
