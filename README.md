@@ -422,7 +422,9 @@ the command line (`--daemon=NAME`, `--fg-daemon=NAME`, emacsclient's `-s NAME`) 
 directory (`$XDG_RUNTIME_DIR/emacs`, else `/tmp/emacs<uid>`; for `emacsclient` without `-s`, its default `server`
 first); an Emacs with no server (no `(server-start)` in your init) is read as below without a note, and a socket that
 doesn't answer (also a stale one left by an Emacs that crashed) is one line. A remapped command (`[remap …]`, as
-counsel or consult set up) is listed as the command that runs. A TCP server (`server-use-tcp`) isn't asked.
+counsel or consult set up) is listed as the command that runs. A key bound through a filter that decides at the moment
+of the keypress (a `menu-item` with `:filter`, as electric-pair-mode's DEL between a pair) is listed with "(only when
+its filter allows)", and the binding it falls back to is listed too. A TCP server (`server-use-tcp`) isn't asked.
 `ALTERNATE_EDITOR` is removed for this, so no daemon is ever started.
 
 With no server to ask (or `keybind-find dump emacs` from a shell), keybind-find runs `emacs --batch` with your init
