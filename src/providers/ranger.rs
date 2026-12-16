@@ -55,17 +55,17 @@ fn read(env: Env, system: &Path) -> (Sheet, Vec<String>, bool) {
             .ok()
             .map(|b| String::from_utf8_lossy(&b).into_owned())
     };
-    let files: Vec<String> = [Some(system.to_path_buf()), user_conf(env)]
+    let files: Vec<(String, String)> = [Some(system.to_path_buf()), user_conf(env)]
         .into_iter()
         .flatten()
-        .filter_map(|p| text(&p))
+        .filter_map(|p| Some((p.display().to_string(), text(&p)?)))
         .collect();
     let skip_defaults = env("RANGER_LOAD_DEFAULT_RC").is_some_and(|v| v.to_uppercase() == "FALSE")
         && !files.is_empty();
-    let texts: Vec<&str> = (!skip_defaults)
-        .then_some(DEFAULTS)
+    let texts: Vec<(&str, &str)> = (!skip_defaults)
+        .then_some(("ranger's default rc.conf", DEFAULTS))
         .into_iter()
-        .chain(files.iter().map(String::as_str))
+        .chain(files.iter().map(|(n, t)| (n.as_str(), t.as_str())))
         .collect();
     let home = env("HOME").filter(|h| !h.is_empty());
     let load = |name: &str| -> Option<String> {
@@ -109,12 +109,15 @@ const DEPTH: usize = 8;
 /// How many `source` files are read in all.
 const LOADS: usize = 64;
 
-/// What sourcing the files builds: the key tree, the aliases, and the lines not run.
+/// What sourcing the files builds: the key tree, the aliases, the lines not run, and the notes on files not read.
 struct State<'a> {
     tree: Vec<(i64, Node)>,
     /// `alias <name> <command…>`, latest last.
     aliases: Vec<(String, String)>,
     skipped_lines: usize,
+    notes: Vec<String>,
+    /// The line being run, `<file>:<n>`.
+    at: String,
     /// `source` files read so far.
     loads: usize,
     load: Load<'a>,
@@ -122,12 +125,13 @@ struct State<'a> {
 
 impl State<'_> {
     /// `actions.source`: each line, spaces and line ends stripped; comments and blank lines skipped.
-    fn source(&mut self, text: &str, depth: usize) {
-        for line in text.lines() {
+    fn source(&mut self, name: &str, text: &str, depth: usize) {
+        for (n, line) in text.lines().enumerate() {
             let line = line.trim_matches(|c| c == ' ' || c == '\r' || c == '\n');
             if line.starts_with('#') || line.trim().is_empty() {
                 continue;
             }
+            self.at = format!("{name}:{}", n + 1);
             if self.execute(line, depth) != Outcome::Ran {
                 self.skipped_lines += 1;
             }
@@ -206,22 +210,29 @@ impl State<'_> {
                     Outcome::Raised
                 }
             }
-            // `source <file>`: its lines, as a config file of their own; one that can't be read raises.
-            // ranger's `source` takes one argument (`fm.source(filename)`): more is a TypeError. A budget of loads
-            // keeps a file that sources itself many times over from hanging the hotkey.
-            "source" if words.len() == 2 => match (depth < DEPTH && self.loads < LOADS)
-                .then(|| {
-                    self.loads += 1;
-                    (self.load)(words[1])
-                })
-                .flatten()
-            {
-                Some(text) => {
-                    self.source(&text, depth + 1);
-                    Outcome::Ran
+            // `source <file>`: its lines, as a config file of their own; one that can't be read raises, and ranger
+            // reports that and reads on (actions.py:402-412): a note names it. ranger's `source` takes one argument
+            // (`fm.source(filename)`): more is a TypeError. A budget of loads keeps a file that sources itself many
+            // times over from hanging the hotkey.
+            "source" if words.len() == 2 => {
+                if depth >= DEPTH || self.loads >= LOADS {
+                    return Outcome::Raised;
                 }
-                None => Outcome::Raised,
-            },
+                self.loads += 1;
+                match (self.load)(words[1]) {
+                    Some(text) => {
+                        let at = std::mem::take(&mut self.at);
+                        self.source(words[1], &text, depth + 1);
+                        self.at = at;
+                    }
+                    None => self.notes.push(format!(
+                        "{}: can't read `{}`, so its keys aren't listed (ranger reports an error there if it can't \
+                         either, and reads on)",
+                        self.at, words[1]
+                    )),
+                }
+                Outcome::Ran
+            }
             // Never run.
             "eval" => Outcome::NotRun,
             // Other contexts, settings: not browser keys.
@@ -240,19 +251,21 @@ enum Outcome {
     Raised,
 }
 
-/// The sheet from rc.conf `texts` in the order ranger sources them, and the notes for stderr.
-fn parse(texts: &[&str], load: Load) -> (Sheet, Vec<String>) {
+/// The sheet from rc.conf `texts` (name, text) in the order ranger sources them, and the notes for stderr.
+fn parse(texts: &[(&str, &str)], load: Load) -> (Sheet, Vec<String>) {
     let mut st = State {
         tree: Vec::new(),
         aliases: Vec::new(),
         skipped_lines: 0,
+        notes: Vec::new(),
+        at: String::new(),
         loads: 0,
         load,
     };
-    for text in texts {
-        st.source(text, 0);
+    for (name, text) in texts {
+        st.source(name, text, 0);
     }
-    let (tree, skipped_lines) = (st.tree, st.skipped_lines);
+    let (tree, skipped_lines, mut notes) = (st.tree, st.skipped_lines, st.notes);
     let mut sheet = Sheet {
         title: "ranger".into(),
         provider: "ranger".into(),
@@ -279,11 +292,10 @@ fn parse(texts: &[&str], load: Load) -> (Sheet, Vec<String>) {
             run: Vec::new(),
         });
     });
-    let mut notes = Vec::new();
     if left_out + skipped_lines > 0 {
         notes.push(format!(
             "leaving out {left_out} key(s) keybind-find doesn't list (<any>, <bg>, a <number>, a key with no keysym) and \
-             {skipped_lines} line(s) it doesn't run (eval) or ranger stops on with an error"
+             {skipped_lines} line(s) it doesn't run (eval) or ranger reports an error on (and reads on)"
         ));
     }
     (sheet, notes)
@@ -619,7 +631,12 @@ mod tests {
 
     /// `parse` with no file to `source`.
     fn parse_t(texts: &[&str]) -> (Sheet, Vec<String>) {
-        parse(texts, &|_| None)
+        parse(&with_name(texts), &|_| None)
+    }
+
+    /// Each text as `rc.conf`.
+    fn with_name<'a>(texts: &[&'a str]) -> Vec<(&'static str, &'a str)> {
+        texts.iter().map(|t| ("rc.conf", *t)).collect()
     }
 
     fn text(name: &str) -> String {
@@ -648,7 +665,7 @@ mod tests {
         assert_eq!(
             notes,
             ["leaving out 11 key(s) keybind-find doesn't list (<any>, <bg>, a <number>, a key with no keysym) and \
-              0 line(s) it doesn't run (eval) or ranger stops on with an error"]
+              0 line(s) it doesn't run (eval) or ranger reports an error on (and reads on)"]
         );
         assert_eq!(get(&s, "g g"), ["move to=0"]);
         assert_eq!(get(&s, "q"), ["quit"]);
@@ -719,8 +736,9 @@ mod tests {
         let (s, notes) = parse_t(&["map a a\ncopymap zz b\nunmap aa\n"]);
         assert_eq!(get(&s, "a"), ["a"]);
         assert!(
-            notes[0]
-                .ends_with("and 2 line(s) it doesn't run (eval) or ranger stops on with an error"),
+            notes[0].ends_with(
+                "and 2 line(s) it doesn't run (eval) or ranger reports an error on (and reads on)"
+            ),
             "{notes:?}"
         );
         // Unmapping a key not bound is nothing (not counted); a list stops where ranger raises.
@@ -732,7 +750,9 @@ mod tests {
         let files =
             |name: &str| (name == "/keys.conf").then(|| "map k up\nalias m map\n".to_string());
         let (s, notes) = parse(
-            &["source /keys.conf\nchain map a 1; map b 2\nm c three\nsource /none.conf\n"],
+            &with_name(&[
+                "source /keys.conf\nchain map a 1; map b 2\nm c three\nsource /none.conf\n",
+            ]),
             &files,
         );
         assert_eq!(
@@ -740,21 +760,26 @@ mod tests {
             (vec!["up"], vec!["1"], vec!["2"])
         );
         assert_eq!(get(&s, "c"), ["three"]);
-        assert!(notes[0].contains(" and 1 line(s)"), "{notes:?}");
+        // ranger reports the error on that line and reads on (actions.py:402-412): named, not counted.
+        assert_eq!(
+            notes,
+            ["rc.conf:4: can't read `/none.conf`, so its keys aren't listed (ranger reports an error there if it \
+              can't either, and reads on)"]
+        );
         // A file sourcing itself stops at the depth limit; one sourcing itself many times over, at the budget.
         let me = |_: &str| Some("map x y\nsource /me\n".to_string());
-        let (s, notes) = parse(&["source /me\n"], &me);
+        let (s, notes) = parse(&with_name(&["source /me\n"]), &me);
         assert_eq!(
             (get(&s, "x"), notes[0].contains(" and 1 line(s)")),
             (vec!["y"], true),
             "{notes:?}"
         );
         let many = |_: &str| Some("source /m\n".repeat(20));
-        let (_, notes) = parse(&["source /m\n"], &many);
+        let (_, notes) = parse(&with_name(&["source /m\n"]), &many);
         assert!(!notes.is_empty());
         // `source` takes one argument: a path with a space is ranger's TypeError.
         let any = |_: &str| Some("map z z\n".to_string());
-        let (s, _) = parse(&["source /my dir/keys.conf\n"], &any);
+        let (s, _) = parse(&with_name(&["source /my dir/keys.conf\n"]), &any);
         assert!(get(&s, "z").is_empty());
         // `chain` goes on past an `eval` (not run here) and past a command's error (ranger catches it), and stops at
         // an empty part; each such line counts once.
@@ -829,7 +854,11 @@ mod tests {
         .unwrap();
         let (s, notes, _) = read(&env(&[]), &system);
         assert_eq!(get(&s, "F7"), ["reload_cwd"]);
-        assert!(notes[0].contains(" and 2 line(s)"), "{notes:?}");
+        let n = text("rc.conf").lines().count() + 2;
+        let at = format!("{}:{n}: ", home.join(".config/ranger/rc.conf").display());
+        assert!(notes[0].starts_with(&at), "{notes:?}");
+        assert!(notes[0].contains("can't read `extra.conf`"), "{notes:?}");
+        assert!(notes[1].contains(" and 1 line(s)"), "{notes:?}");
         // Defaults, then the user's file (no system file).
         let (s, _, defaults) = read(&env(&[]), &system);
         assert!(defaults);

@@ -528,7 +528,8 @@ what the key has at that line. Only the browser's keys are listed (not the conso
 the task view's `tmap`), with the command as the description and its first word as the category. When
 `RANGER_LOAD_DEFAULT_RC` is `false` the defaults are left out, as ranger does; that variable, like `HOME` and
 `XDG_CONFIG_HOME`, is read from keybind-find's environment, not ranger's, and a config directory given with `-r`/`--confdir` isn't read. `source` lines
-(an absolute path or `~/…`), `chain` and `alias` are followed. Your `eval` lines aren't run (they are counted), nor
+(an absolute path or `~/…`), `chain` and `alias` are followed; a `source` file keybind-find can't read gets a line
+naming it and the line that sources it. Your `eval` lines aren't run (they are counted), nor
 is any command. Keys keybind-find can't send (`<any>` bookmark keys,
 `<bg>`, a `<number>` key code) are left out with a count; an unknown `<name>` is its characters, as in ranger. When
 the defaults are listed, keybind-find runs `ranger --version` (which reads no config) to check the installed ranger
