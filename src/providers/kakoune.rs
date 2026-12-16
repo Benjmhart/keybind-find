@@ -1310,6 +1310,26 @@ fn leads(mode: &str, mappings: &[Mapping]) -> Vec<String> {
     out
 }
 
+/// Keys as typed: `to_string` (keys.cc:204-224), which `debug mappings` writes them with, names a character key with
+/// no modifier when `keynamemap` has it (`<minus>`, `<space>`, `<lt>`…); those are written as the character.
+fn typed(keys: &str) -> String {
+    let mut out = String::new();
+    let mut rest = keys;
+    while let Some(open) = rest.find('<') {
+        out.push_str(&rest[..open]);
+        rest = &rest[open..];
+        let Some(close) = rest.find('>') else { break };
+        let name = &rest[1..close];
+        match NAMES.iter().find(|(n, _)| *n == name) {
+            Some((_, Base::Char(c))) => out.push(*c),
+            _ if name == "space" => out.push(' '),
+            _ => out.push_str(&rest[..=close]),
+        }
+        rest = &rest[close + 1..];
+    }
+    out + rest
+}
+
 /// The sheet: the pinned built-in keys (not the default maps: `mappings` holds those still mapped), each replaced by a
 /// mapping of its mode and key, then the other mappings. Also how many keys were left out.
 fn sheet_of(pin: &Pinned, title: &str, mappings: &[Mapping]) -> (Sheet, usize) {
@@ -1324,8 +1344,9 @@ fn sheet_of(pin: &Pinned, title: &str, mappings: &[Mapping]) -> (Sheet, usize) {
     let mapped = mappings.iter().map(|m| {
         let doc = m.doc.lines().map(str::trim).filter(|l| !l.is_empty());
         let doc = doc.collect::<Vec<_>>().join(" ");
-        let desc = if doc.is_empty() { m.keys.clone() } else { doc };
-        (&m.mode, &m.key, desc, m.keys.clone())
+        let keys = typed(&m.keys);
+        let desc = if doc.is_empty() { keys.clone() } else { doc };
+        (&m.mode, &m.key, desc, keys)
     });
     for (mode, key, desc, action) in builtins.chain(mapped) {
         let Some(chord) = notation(key) else {
@@ -1654,12 +1675,7 @@ mod tests {
         assert_eq!(left_out, 1, "é");
         assert_eq!(
             find(&s, "space b"),
-            [(
-                "user",
-                "normal".into(),
-                "e2e window",
-                ":echo<space>window<ret>"
-            )]
+            [("user", "normal".into(), "e2e window", ":echo window<ret>")]
         );
         assert_eq!(find(&s, "space colon")[0].2, "e2e write on two lines");
         assert_eq!(find(&s, "q").iter().filter(|b| b.0 == "e2e").count(), 1);
@@ -1748,6 +1764,24 @@ mod tests {
             [("e2e", "e2e".into(), "custom", ":quit<ret>")]
         );
         assert_eq!(s.title, "Kakoune 2026.05.21");
+    }
+
+    /// `debug mappings` writes `-`, ` `, `;`… by name (`<minus>`: keys.cc:212-216); the sheet shows them as typed.
+    #[test]
+    fn named_chars_read_as_typed() {
+        let maps = [mapping(
+            "normal",
+            "<c-x>",
+            ":delete<minus>buffer<space><lt>a<gt><semicolon><percent><plus><quote><dquote><ret><a-minus>",
+            "",
+        )];
+        let (s, _) = sheet_of(&pin(), "Kakoune 2026.05.21", &maps);
+        let typed = ":delete-buffer <a>;%+'\"<ret><a-minus>";
+        assert_eq!(
+            find(&s, "ctrl+x"),
+            [("normal", "normal".into(), typed, typed)]
+        );
+        assert_eq!(super::typed("a<b"), "a<b");
     }
 
     /// A lead key mapped in normal mode: the mapping that runs exactly the lead reaches the mode instead; a mode no key
