@@ -262,10 +262,15 @@ fn one_line(s: &str) -> String {
 /// later one, and the reverse. Dropped: char ranges, mouse, menu/tool/tab-bar, `remap` and other non-key events,
 /// `undefined`, `ignore`, `self-insert-command` and bindings that aren't named commands (keyboard macros, lambdas).
 /// A command remapped (`[remap …]`) in the buffer's maps is listed as the command that runs.
+/// A `menu-item` with a `:filter` runs only when its filter returns a command; when it returns nil, lookup goes on to
+/// the next map (`get_keyelt`, `src/keymap.c:701-710` at emacs-31.1), as electric-pair-mode's DEL does outside a
+/// pair (`lisp/elec-pair.el:737-754`). So it doesn't claim its key: it's listed with a fourth element, `t`, and the
+/// binding after it is listed too.
+// ponytail: a filtered prefix keymap still claims its key; none is known to matter.
 /// An autoloaded keymap isn't loaded. It runs the same under dynamic and lexical binding.
 macro_rules! walk {
     () => {
-        r#"(let ((seen (make-hash-table :test 'equal)) (prefixes (make-hash-table :test 'equal)) (out nil) (stack nil) (source nil) (prefix nil) (depth 0) (path nil) (case-fold-search nil))
+        r#"(let ((seen (make-hash-table :test 'equal)) (prefixes (make-hash-table :test 'equal)) (out nil) (stack nil) (source nil) (prefix nil) (depth 0) (path nil) (filtered nil) (case-fold-search nil))
   (dolist (m kbf-maps)
     (setq source (cdr m) stack (list (list [] (car m) 0 nil)))
     (while stack
@@ -277,7 +282,9 @@ macro_rules! walk {
                        (and (symbolp ev)
                             (string-match-p "mouse\\|wheel\\|-bar\\|-line\\|fringe\\|margin\\|remap\\|touch\\|pinch\\|drag\\|frame\\|focus\\|select-window\\|sigusr\\|dbus\\|notify\\|help-echo\\|language-change\\|xterm-paste\\|compose\\|conversion\\|config-changed\\|ns-"
                                            (symbol-name (event-basic-type ev)))))
+             (setq filtered nil)
              (while (and (consp def) (or (eq (car def) 'menu-item) (stringp (car def))))
+               (when (and (eq (car def) 'menu-item) (proper-list-p (cddr def)) (memq :filter (cddr def))) (setq filtered t))
                (setq def (if (eq (car def) 'menu-item) (nth 2 def) (cdr def))))
              (let* ((key (vconcat prefix (vector ev))) (desc (key-description key)) (f (and (symbolp def) (indirect-function def))))
                (cond ((null def))
@@ -288,10 +295,10 @@ macro_rules! walk {
                         (unless (or (> depth 6) (memq (indirect-function def) path))
                           (setq stack (nconc stack (list (list key def (1+ depth) path)))))))
                      ((or (gethash desc seen) (gethash desc prefixes)))
-                     (t (puthash desc t seen)
+                     (t (unless filtered (puthash desc t seen))
                         (let ((cmd (or (and (symbolp def) (command-remapping def)) def)))
                           (when (and (symbolp cmd) (commandp cmd) (not (memq def '(undefined ignore self-insert-command))) (not (memq cmd '(undefined ignore self-insert-command))))
-                            (push (vector desc (symbol-name cmd) source) out))))))))
+                            (push (if filtered (vector desc (symbol-name cmd) source t) (vector desc (symbol-name cmd) source)) out))))))))
          (nth 1 top)))))
   (nreverse out))"#
     };
@@ -441,8 +448,12 @@ struct Answer {
     evil: Option<String>,
     #[serde(default)]
     error: Option<String>,
-    binds: Vec<(String, String, String)>,
+    binds: Vec<Row>,
 }
+
+/// One walked bind: key description, command, source, and whether a `:filter` decides it (the walk's fourth element).
+#[derive(Debug, Deserialize)]
+struct Row(String, String, String, #[serde(default)] bool);
 
 /// The sheet, the facts (`live` only) and how many keys were left out. Categories: `global` (no scope), the major mode
 /// (`major-mode = <mode>`), `buffer` (any other active map: `buffer = current`) and, from the batch read, evil's states
@@ -458,17 +469,19 @@ fn parse(answer: Answer, live: bool) -> anyhow::Result<(Sheet, crate::scope::Fac
     };
     let mut left_out = 0;
     let mut seen = std::collections::HashSet::new();
-    for (desc, command, source) in answer.binds {
+    for Row(desc, command, source, filtered) in answer.binds {
         let Some(key) = key(&desc) else {
             left_out += 1;
             continue;
         };
         // `ESC <left>` and `M-<left>` are both alt+Left: the first, as the walk's order is Emacs's lookup order. The
         // batch read's maps are separate (evil's states), so a key is once per map there.
-        if !seen.insert((
+        // A filtered bind doesn't take its key from the binds after it.
+        let at = (
             if live { String::new() } else { source.clone() },
             key.clone(),
-        )) {
+        );
+        if seen.contains(&at) || !filtered && !seen.insert(at) {
             continue;
         }
         let mut when: Vec<(Name, Name)> = Vec::new();
@@ -496,7 +509,11 @@ fn parse(answer: Answer, live: bool) -> anyhow::Result<(Sheet, crate::scope::Fac
         }
         sheet.binds.entry(category).or_default().push(Bind {
             key,
-            desc: command.clone(),
+            desc: if filtered {
+                format!("{command} (only when its filter allows)")
+            } else {
+                command.clone()
+            },
             action: command,
             when: when.into_iter().map(|(k, v)| (k, v.into())).collect(),
             run: Vec::new(),
@@ -760,6 +777,32 @@ mod tests {
         assert_eq!(left_out, 6);
     }
 
+    /// A `menu-item` with a `:filter` (electric-pair-mode's DEL) doesn't hide the binding its filter falls through
+    /// to (c-mode's own DEL); a key already bound before it isn't listed again.
+    #[test]
+    fn a_filtered_menu_item_falls_through() {
+        let a: Answer = serde_json::from_str(
+            r#"{"major":"c-mode","binds":[["M-<left>","left-word","global"],
+                ["DEL","electric-pair-delete-pair","other",true],["DEL","c-electric-backspace","major"],
+                ["ESC <left>","backward-word","global",true]]}"#,
+        )
+        .unwrap();
+        let (s, _, _) = parse(a, true).unwrap();
+        let pair = get(&s, "buffer", "BackSpace").unwrap();
+        assert_eq!(
+            (pair.desc.as_str(), pair.action.as_str()),
+            (
+                "electric-pair-delete-pair (only when its filter allows)",
+                "electric-pair-delete-pair"
+            )
+        );
+        assert_eq!(
+            get(&s, "c-mode", "BackSpace").unwrap().desc,
+            "c-electric-backspace"
+        );
+        assert_eq!(s.binds["global"].len(), 1);
+    }
+
     #[test]
     fn live_answer_with_evil() {
         let (s, facts, _) = parse(answer("live-evil.txt"), true).unwrap();
@@ -778,7 +821,7 @@ mod tests {
             major: Some("weird mode".into()),
             evil: Some(String::new()),
             error: None,
-            binds: vec![("C-c a".into(), "x".into(), "major".into())],
+            binds: vec![Row("C-c a".into(), "x".into(), "major".into(), false)],
         };
         let (s, facts, _) = parse(a, true).unwrap();
         assert!(facts.is_empty());
@@ -1101,11 +1144,12 @@ mod tests {
             evil: None,
             error: None,
             binds: vec![
-                ("j".into(), "evil-next-line".into(), "normal".into()),
-                (
+                Row("j".into(), "evil-next-line".into(), "normal".into(), false),
+                Row(
                     "C-o".into(),
                     "evil-execute-in-normal-state".into(),
                     "insert".into(),
+                    false,
                 ),
             ],
         };
@@ -1339,7 +1383,7 @@ mod tests {
                 answer
                     .binds
                     .iter()
-                    .all(|(k, _, _)| !["mouse", "menu-bar", "tool-bar", "remap"]
+                    .all(|Row(k, ..)| !["mouse", "menu-bar", "tool-bar", "remap"]
                         .iter()
                         .any(|w| k.contains(w))),
                 "a mouse, menu or remap entry reached Rust"
@@ -1367,6 +1411,14 @@ mod tests {
             anyhow::ensure!(
                 get(&s, "emacs-lisp-mode", "ctrl+c e").is_some_and(|b| b.desc == "eval-buffer"),
                 "no major-mode C-c e"
+            );
+            // The minor mode's filtered DEL is listed as conditional, and emacs-lisp-mode's DEL after it.
+            anyhow::ensure!(
+                get(&s, "buffer", "BackSpace")
+                    .is_some_and(|b| b.desc == "kill-word (only when its filter allows)")
+                    && get(&s, "emacs-lisp-mode", "BackSpace")
+                        .is_some_and(|b| b.desc == "backward-delete-char-untabify"),
+                "the filtered DEL hid the major mode's"
             );
             // Dropped in the elisp: no self-insert, mouse, menu-bar or `ignore` entries reach Rust.
             let all: Vec<&Bind> = s.binds.values().flatten().collect();
