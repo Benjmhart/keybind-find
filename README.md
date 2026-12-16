@@ -634,7 +634,8 @@ its other leads, `[`, `]`, `{`, `}`, their `alt+` forms, `alt+shift+i` and `alt+
 declares (`declare-user-mode`) under its own name, without the key that enters it (keybind-find can't know it). When
 your config maps one of those leading keys in normal mode, the sub-mode's keys follow the normal mapping that runs
 exactly that key (with `map global normal , <space>` and `map global normal <space> ,`, user keys are at `comma
-x`), and are left out with a count when none does. A mapping is described by its docstring, else its keys.
+x`), and are left out with a count when none does. A mapping is described by its docstring, else its keys
+(`-` and the other characters Kakoune names, `<minus>`, written as typed).
 
 The mappings come from the running session: keybind-find finds the session of the kak in front (`-c`, `-C` or `-s`
 on its command line, else its pid) and sends it a short script with that kak's own binary, `kak -p`. In the client
