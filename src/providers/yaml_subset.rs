@@ -29,20 +29,70 @@ pub(crate) fn keybinding_of(bytes: &[u8]) -> anyhow::Result<Option<Node>> {
 
 /// The value of the document's top-level `keybinding` entry, `None` when it has none. A failure is `line N: …`.
 pub(crate) fn keybinding(text: &str) -> anyhow::Result<Option<Node>> {
+    let Some((lines, start, end)) = entry(text, "keybinding")? else {
+        return Ok(None);
+    };
+    let n = start + 1;
+    let (_, rest) = split_key(lines[start], n)?;
+    let rest = rest.split(" #").next().unwrap_or_default().trim();
+    if !matches!(rest, "" | "~" | "null" | "Null" | "NULL" | "{}") {
+        bail!("line {n}: `keybinding:` must be followed by a block on the next lines");
+    }
+    let mut body = Vec::new();
+    for (i, l) in lines.iter().enumerate().take(end).skip(start + 1) {
+        if blank(l) || marker(l, "...") {
+            continue;
+        }
+        let content = l.trim_start_matches([' ', '\t']);
+        let indent = &l[..l.len() - content.len()];
+        if indent.contains('\t') {
+            bail!("line {}: a tab in the indentation", i + 1);
+        }
+        // `- - x`: an item holding a sequence on the same line, read as `-` then `- x` at the second dash's column.
+        let (mut col, mut content) = (indent.len(), content);
+        while let Some(inner) = content
+            .strip_prefix('-')
+            .map(|r| r.trim_start_matches(' '))
+            .filter(|r| r.len() + 1 < content.len() && is_item(r))
+        {
+            body.push((i + 1, col, "-"));
+            col += content.len() - inner.len();
+            content = inner;
+        }
+        body.push((i + 1, col, content));
+    }
+    match (body.first(), rest) {
+        (None, "{}") => return Ok(Some(Node::Map(Vec::new()))),
+        (None, _) => return Ok(Some(Node::Null)),
+        (Some((n, _, _)), r) if !r.is_empty() => bail!("line {n}: unexpected indentation"),
+        _ => {}
+    }
+    let mut pos = 0;
+    let node = block(&body, &mut pos, 0, 1)?;
+    match body.get(pos) {
+        Some((n, _, _)) => bail!("line {n}: unexpected indentation"),
+        None => Ok(Some(node)),
+    }
+}
+
+/// The value of the document's top-level `key` entry when it is on the entry's own line (`quitOnTopLevelReturn:
+/// true`), `None` when there is none.
+pub(crate) fn scalar(text: &str, key: &str) -> anyhow::Result<Option<Node>> {
+    let Some((lines, start, _)) = entry(text, key)? else {
+        return Ok(None);
+    };
+    let (_, rest) = split_key(lines[start], start + 1)?;
+    line_value(rest, start + 1, 1)
+}
+
+/// The document's lines (to its end), the index of its top-level `key` line and of the line ending that entry.
+fn entry<'a>(text: &'a str, key: &str) -> anyhow::Result<Option<(Vec<&'a str>, usize, usize)>> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     check_chars(text)?;
     let lines: Vec<&str> = text
         .split('\n')
         .map(|l| l.strip_suffix('\r').unwrap_or(l))
         .collect();
-    let blank = |l: &str| {
-        let t = l.trim_start_matches([' ', '\t']);
-        t.is_empty() || t.starts_with('#')
-    };
-    let marker = |l: &str, m: &str| {
-        l.strip_prefix(m)
-            .is_some_and(|r| r.is_empty() || r.starts_with([' ', '\t']))
-    };
     // Before the root: directives as yaml.v3 takes them (parserc.go:1188-1213, scannerc.go:1672): `%YAML 1.1` once,
     // `%TAG` once per handle; then `---`.
     let (mut root, mut started, mut directive) = (false, false, false);
@@ -106,58 +156,27 @@ pub(crate) fn keybinding(text: &str) -> anyhow::Result<Option<Node>> {
         if entry.is_some() && end == lines.len() {
             end = i;
         }
-        if key_of(l).is_some_and(|k| k == "keybinding") {
+        if key_of(l).is_some_and(|k| k == key) {
             if entry.is_some() {
-                bail!("line {n}: `keybinding` twice");
+                bail!("line {n}: `{key}` twice");
             }
             entry = Some(i);
             end = lines.len();
         }
     }
-    let Some(start) = entry else {
-        return Ok(None);
-    };
-    let n = start + 1;
-    let (_, rest) = split_key(lines[start], n)?;
-    let rest = rest.split(" #").next().unwrap_or_default().trim();
-    if !matches!(rest, "" | "~" | "null" | "Null" | "NULL" | "{}") {
-        bail!("line {n}: `keybinding:` must be followed by a block on the next lines");
-    }
-    let mut body = Vec::new();
-    for (i, l) in lines.iter().enumerate().take(end).skip(start + 1) {
-        if blank(l) || marker(l, "...") {
-            continue;
-        }
-        let content = l.trim_start_matches([' ', '\t']);
-        let indent = &l[..l.len() - content.len()];
-        if indent.contains('\t') {
-            bail!("line {}: a tab in the indentation", i + 1);
-        }
-        // `- - x`: an item holding a sequence on the same line, read as `-` then `- x` at the second dash's column.
-        let (mut col, mut content) = (indent.len(), content);
-        while let Some(inner) = content
-            .strip_prefix('-')
-            .map(|r| r.trim_start_matches(' '))
-            .filter(|r| r.len() + 1 < content.len() && is_item(r))
-        {
-            body.push((i + 1, col, "-"));
-            col += content.len() - inner.len();
-            content = inner;
-        }
-        body.push((i + 1, col, content));
-    }
-    match (body.first(), rest) {
-        (None, "{}") => return Ok(Some(Node::Map(Vec::new()))),
-        (None, _) => return Ok(Some(Node::Null)),
-        (Some((n, _, _)), r) if !r.is_empty() => bail!("line {n}: unexpected indentation"),
-        _ => {}
-    }
-    let mut pos = 0;
-    let node = block(&body, &mut pos, 0, 1)?;
-    match body.get(pos) {
-        Some((n, _, _)) => bail!("line {n}: unexpected indentation"),
-        None => Ok(Some(node)),
-    }
+    Ok(entry.map(|start| (lines, start, end)))
+}
+
+/// A line with nothing but blanks or a comment.
+fn blank(l: &str) -> bool {
+    let t = l.trim_start_matches([' ', '\t']);
+    t.is_empty() || t.starts_with('#')
+}
+
+/// A line that is the marker `m` (`---`, `...`), maybe followed by more after a blank.
+fn marker(l: &str, m: &str) -> bool {
+    l.strip_prefix(m)
+        .is_some_and(|r| r.is_empty() || r.starts_with([' ', '\t']))
 }
 
 /// Refuses the characters yaml.v3's reader refuses (readerc.go:368-380: controls but tab, LF and CR; DEL; C1 but

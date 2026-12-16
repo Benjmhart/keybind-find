@@ -582,7 +582,8 @@ dump lazygit`). Each field a file sets replaces the default's keys; a legacy `-a
 keys to the main one, so `quit: X` gives `X` and `<ctrl+c>`, as in lazygit. `<disabled>`, an empty value and `null`
 unbind; a row left with no key isn't listed. lazygit re-reads its files when they change, so this is what it uses.
 
-The files are YAML, and keybind-find reads only their `keybinding:` section, with a small reader of the YAML lazygit's
+The files are YAML, and keybind-find reads only their `keybinding:` section (and a top-level `quitOnTopLevelReturn:`
+line: when the last file setting it sets it true, the global Esc is listed as Quit, as lazygit's `?` menu calls it), with a small reader of the YAML lazygit's
 own docs use there: nested `key: value` lines, plain and quoted values, one-line `[a, b]` lists and `{ a: b }`
 mappings, `- a` lists (also at the key's own column) and comments (the rest of the file is skipped unread). Inside `keybinding:` anchors, aliases,
 tags, `|` and `>` blocks, a list or mapping over several lines, a duplicate key, a mapping where keys belong, a

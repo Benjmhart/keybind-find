@@ -159,8 +159,8 @@ fn sheet_with(
                 .map(|f| (f, false)),
         );
     }
-    let fields = merged(v, &pin.defaults, &files, &mut notes);
-    let (sheet, left_out) = rows(&pin.row, &fields);
+    let (fields, quit) = merged(v, &pin.defaults, &files, &mut notes);
+    let (sheet, left_out) = rows(&pin.row, &fields, quit);
     if left_out > 0 {
         let keys = if left_out == 1 { "key" } else { "keys" };
         notes.push(format!(
@@ -397,13 +397,15 @@ fn read_file(p: &Path) -> Result<Option<Vec<u8>>, String> {
 }
 
 /// The defaults with each file's fields over them in order (`loadUserConfig`), then the legacy alt fields merged in.
+/// Also `quitOnTopLevelReturn` as the last file setting it sets it.
 fn merged(
     v: &str,
     defaults: &Fields,
     files: &[(PathBuf, bool)],
     notes: &mut Vec<String>,
-) -> Fields {
+) -> (Fields, bool) {
     let mut fields = defaults.clone();
+    let mut quit = false;
     for (path, note_missing) in files {
         let p = path.display();
         let text = match read_file(path) {
@@ -418,6 +420,13 @@ fn merged(
                 continue;
             }
         };
+        if let Some(q) = std::str::from_utf8(&text)
+            .ok()
+            .and_then(|t| yaml_subset::scalar(t, "quitOnTopLevelReturn").ok()?)
+            .and_then(yaml_bool)
+        {
+            quit = q;
+        }
         match user_fields(&text, defaults) {
             Ok((set, unknown, refused)) => {
                 if !unknown.is_empty() {
@@ -449,7 +458,24 @@ fn merged(
             }
         }
     }
-    fields
+    (fields, quit)
+}
+
+/// A yaml.v3 bool as a Go bool field takes it (decode.go:678-694 at v3.0.1, resolve.go:52); null is false.
+/// ponytail: a quoted `"true"`, which yaml.v3 refuses there (and with it the config), is read as true.
+fn yaml_bool(n: Node) -> Option<bool> {
+    match n {
+        Node::Scalar(s) => match s.as_str() {
+            "true" | "True" | "TRUE" | "y" | "Y" | "yes" | "Yes" | "YES" | "on" | "On" | "ON" => {
+                Some(true)
+            }
+            "false" | "False" | "FALSE" | "n" | "N" | "no" | "No" | "NO" | "off" | "Off"
+            | "OFF" => Some(false),
+            _ => None,
+        },
+        Node::Null => Some(false),
+        _ => None,
+    }
 }
 
 /// What a file sets: each field it names with its keys; also the sections and fields lazygit doesn't have, and the
@@ -528,8 +554,9 @@ fn user_fields(text: &[u8], defaults: &Fields) -> anyhow::Result<UserFields> {
 }
 
 /// The sheet: each row's keys (its field's, or its own) under its panel, one bind per key, a key given twice once.
-/// Also how many keys were left out.
-fn rows(rows: &[Row], fields: &Fields) -> (Sheet, usize) {
+/// `quit`: `quitOnTopLevelReturn`, which makes the global Esc quit at the top level, where lazygit then calls it Quit
+/// (quit_actions.go:157-170). Also how many keys were left out.
+fn rows(rows: &[Row], fields: &Fields, quit: bool) -> (Sheet, usize) {
     let mut sheet = Sheet {
         title: "lazygit".into(),
         provider: "lazygit".into(),
@@ -552,9 +579,14 @@ fn rows(rows: &[Row], fields: &Fields) -> (Sheet, usize) {
                 continue;
             }
             seen.push(key.clone());
+            let desc = if quit && action == "universal.return" && r.panel == "Global keybindings" {
+                "Quit".into()
+            } else {
+                r.action.clone()
+            };
             sheet.binds.entry(r.panel.clone()).or_default().push(Bind {
                 key,
-                desc: r.action.clone(),
+                desc,
                 action: action.clone(),
                 when: Default::default(),
                 run: Vec::new(),
@@ -704,8 +736,8 @@ mod tests {
             .collect();
         let pin = pin();
         let mut notes = Vec::new();
-        let fields = merged("0.66.2", &pin.defaults, &files, &mut notes);
-        let (s, left_out) = rows(&pin.row, &fields);
+        let (fields, quit) = merged("0.66.2", &pin.defaults, &files, &mut notes);
+        let (s, left_out) = rows(&pin.row, &fields, quit);
         (s, notes, left_out)
     }
 
@@ -839,6 +871,32 @@ mod tests {
         };
         let v = version_of(&text).unwrap_or_else(|| panic!("no version in {text:?}"));
         assert!(pinned::select("lazygit", REGISTRY, Some(&v)).is_some());
+    }
+
+    /// `quitOnTopLevelReturn: true` makes the global Esc Quit (quit_actions.go:157-170); the last file to set it wins.
+    #[test]
+    fn quit_on_top_level_return() {
+        let (s, notes, _) = with_files(
+            "toplevel",
+            &["quitOnTopLevelReturn: yes # as yaml.v3 reads a bool\n"],
+        );
+        assert!(notes.is_empty(), "{notes:?}");
+        assert!(keys(&s, "Global keybindings", "Cancel").is_empty());
+        assert_eq!(
+            keys(&s, "Global keybindings", "Quit"),
+            ["Escape", "q", "ctrl+c"]
+        );
+        assert_eq!(keys(&s, "Menu", "Close/Cancel"), ["Escape"]);
+        let (s, _, _) = with_files(
+            "toplevel-off",
+            &[
+                "quitOnTopLevelReturn: true\n",
+                "quitOnTopLevelReturn: false\n",
+            ],
+        );
+        assert_eq!(keys(&s, "Global keybindings", "Cancel"), ["Escape"]);
+        let (s, _, _) = with_files("toplevel-nested", &["gui:\n  quitOnTopLevelReturn: true\n"]);
+        assert_eq!(keys(&s, "Global keybindings", "Cancel"), ["Escape"]);
     }
 
     #[test]
@@ -1262,7 +1320,7 @@ mod tests {
         .unwrap();
         let files: Vec<(PathBuf, bool)> = files.into_iter().map(|f| (f, false)).collect();
         let mut notes = Vec::new();
-        let fields = merged("0.66.2", &pin().defaults, &files, &mut notes);
+        let (fields, _) = merged("0.66.2", &pin().defaults, &files, &mut notes);
         assert!(notes.is_empty(), "{notes:?}");
         assert_eq!(fields["universal.quit"], ["Z", "<ctrl+c>"]);
         // A bare repo: none.
