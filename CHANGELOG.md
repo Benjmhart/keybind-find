@@ -5,6 +5,18 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+Found by trying each terminal program on a lived-in public config (#116-#129):
+
+- fish: a multi-line bind command (fish's own vi-mode Escape among them) is shown on one line, not with `\x0a` and its indentation (#152).
+- GNU screen: a bound command is shown as screen's help page shows it: `^Z` for a control character, an argument with a space in quotes (#154).
+- Kakoune: a mapping with no docstring, read from the running Kakoune, shows its keys as typed (`:delete-buffer<ret>`), not as `:delete<minus>buffer<ret>` (#151).
+- lazygit: with `quitOnTopLevelReturn: true`, the global Esc is "Quit", as lazygit shows it (#155).
+- ranger: a `source` line whose file can't be read gets its own note naming the file and line; ranger reads on past it (#156).
+- Midnight Commander: sections mc 4.8.33 doesn't load (such as the old `[main]`) and action names it doesn't know are left out; a dead default no longer hides a working key (the tree's F2 and ctrl+r are `Reread`) (#150).
+- Emacs: a `menu-item` with a `:filter` no longer hides the binding Emacs falls back to when the filter declines; it is listed as "(only when its filter allows)" (#153).
+
 ## [1.5.0] - 2026-12-06
 
 ### Added
