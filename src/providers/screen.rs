@@ -315,11 +315,7 @@ impl Keytab {
                 }
                 // The termcap back-tab key is the one pinned; other termcap keys aren't listed.
                 [flag, name, rest @ ..] if flag == b"-k" && name == b"bt" => {
-                    let command = rest
-                        .iter()
-                        .map(|w| String::from_utf8_lossy(w).into_owned())
-                        .collect::<Vec<_>>()
-                        .join(" ");
+                    let command = shown(rest);
                     let desc = self.desc(&command);
                     let action = (!command.is_empty()).then_some((command, desc));
                     let table = self.table(class);
@@ -340,11 +336,7 @@ impl Keytab {
             return;
         };
         let key = Key::Byte(*byte);
-        let command = command
-            .iter()
-            .map(|w| String::from_utf8_lossy(w).into_owned())
-            .collect::<Vec<_>>()
-            .join(" ");
+        let command = shown(command);
         let desc = self.desc(&command);
         let table = self.table(class);
         set(table, key, (!command.is_empty()).then_some((command, desc)));
@@ -434,6 +426,33 @@ impl Keytab {
         }
         (sheet, left_out + orphans)
     }
+}
+
+/// A bound command as screen's help page shows it (help.c:268-323 `AddAction` at 5.0.2): the name, then each argument,
+/// quoted when empty or holding a space (`"` if it holds a `'`, else `'`), its bytes as `AddXChar` writes them
+/// (misc.c:206-221): `^X` for a control character, `\ooo` above 127.
+fn shown(command: &[Vec<u8>]) -> String {
+    let mut out = Vec::new();
+    for (i, arg) in command.iter().enumerate() {
+        let quote = if i == 0 || !(arg.is_empty() || arg.contains(&b' ')) {
+            None
+        } else if arg.contains(&b'\'') {
+            Some('"')
+        } else {
+            Some('\'')
+        };
+        let mut word: String = quote.into_iter().collect();
+        for &b in arg {
+            match b {
+                0..=0x1f | 0x7f => word.extend(['^', char::from(b ^ 0x40)]),
+                0x80.. => word.push_str(&format!("\\{b:03o}")),
+                _ => word.push(char::from(b)),
+            }
+        }
+        word.extend(quote);
+        out.push(word);
+    }
+    out.join(" ")
 }
 
 /// Sets `key` in `table` to `action` (in place, keeping the order), or removes it with `None`.
@@ -803,7 +822,7 @@ mod tests {
         assert!(has(&main, "ctrl+b shift+k = kill"));
         assert!(has(&main, "ctrl+b shift+i = login on"));
         // The user file: a replaced key shows its command (quotes kept as one word), a bare bind removes.
-        assert!(has(&main, "ctrl+b c = screen -t my shell 1"));
+        assert!(has(&main, "ctrl+b c = screen -t 'my shell' 1"));
         assert!(!main.iter().any(|r| r.starts_with("ctrl+b x ")));
         assert!(!main.iter().any(|r| r.starts_with("ctrl+b shift+n ")));
         // A comment after a command; an octal key.
@@ -1045,6 +1064,19 @@ mod tests {
         assert_eq!(expand("$UNSET/x", &env), PathBuf::from("/x"));
         assert_eq!(expand("a$", &env), PathBuf::from("a$"));
         assert_eq!(expand("~user/x", &env), PathBuf::from("~user/x"));
+    }
+
+    #[test]
+    fn commands_shown_as_screen_help_shows_them() {
+        let (sheet, _, _) = with_rc(concat!(
+            "bind z stuff ^Z\n",
+            "bind S eval \"height 50\" \"split\"\n",
+            "bind q stuff \"it's\" \"it's x\" '' \\351\n",
+        ));
+        let main = rows(&sheet, "screen");
+        assert!(has(&main, "ctrl+a z = stuff ^Z"), "{main:#?}");
+        assert!(has(&main, "ctrl+a shift+s = eval 'height 50' split"));
+        assert!(has(&main, "ctrl+a q = stuff it's \"it's x\" '' \\351"));
     }
 
     #[test]
