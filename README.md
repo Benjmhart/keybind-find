@@ -758,6 +758,7 @@ GNU screen can't print its key table, so keybind-find takes screen's default com
 `/etc/screenrc` and then your screenrc (`$SCREENRC`, else `~/.screenrc`, as keybind-find's own environment has them)
 over them, following `source`: `bind` adds, replaces or removes a key, `escape`/`defescape` moves every key behind your
 command key, and `bind -c <class>` keys are listed behind the key that enters the class (`bind r command -c resize`).
+A command of your own is shown as screen's help page (`C-a ?`) shows it: `stuff ^Z`, `eval 'height 50' split`.
 Not read: `-e` or `-c` on screen's command line, a system screenrc built in somewhere other than `/etc/screenrc`,
 `$SYSSCREENRC`, `bindkey` and `bind -k` lines (counted in the one-line note), and per-user `escape` in multiuser
 sessions. nvim inside screen is found through the one attached session (`screen -ls`) and its current window; with
