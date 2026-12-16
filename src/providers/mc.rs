@@ -693,11 +693,7 @@ mod tests {
         assert!(notes.is_empty(), "{notes:?}");
         // The system file over the share one, both over the defaults; the user's after.
         assert_eq!(keys(&s, "filemanager", "Help"), ["F12"]);
-        for (action, key) in [
-            ("Date", "F13"),
-            ("Sort", "alt+w"),
-            ("Ruler", "alt+u"),
-        ] {
+        for (action, key) in [("Date", "F13"), ("Sort", "alt+w"), ("Ruler", "alt+u")] {
             assert_eq!(keys(&s, "filemanager", action), [key], "{action}");
         }
         let datadir = fixture("datadir").display().to_string();
@@ -783,7 +779,8 @@ mod tests {
         assert_eq!((keys_left, sections_left), (1, 1));
         // The action name in any case, as mc reads it.
         let (s, _, _) = build(
-            &keyfile("[filemanager]\nextendedKEYmap = ctrl-y\n[filemanager:xmap]\nundo = z\n").unwrap(),
+            &keyfile("[filemanager]\nextendedKEYmap = ctrl-y\n[filemanager:xmap]\nundo = z\n")
+                .unwrap(),
         );
         assert_eq!(keys(&s, "filemanager:xmap", "undo"), ["ctrl+y z"]);
     }
@@ -792,7 +789,10 @@ mod tests {
     fn what_mc_ignores() {
         // mc's own `[tree]` names `Rescan`, an action it doesn't have: it doesn't keep f2 and ctrl-r from `Reread`.
         let mut keymap = keyfile(PINNED).unwrap();
-        merge(&mut keymap, keyfile("[tree]\nReread = f2; ctrl-r\n").unwrap());
+        merge(
+            &mut keymap,
+            keyfile("[tree]\nReread = f2; ctrl-r\n").unwrap(),
+        );
         let (s, _, _) = build(&keymap);
         assert!(keys(&s, "tree", "Rescan").is_empty());
         assert_eq!(keys(&s, "tree", "Reread"), ["F2", "ctrl+r"]);
@@ -813,7 +813,10 @@ mod tests {
         let (s, notes) =
             sheet_with(PINNED, &none, &none, &env_with(&[("MC_KEYMAP", named)])).unwrap();
         let _ = std::fs::remove_file(&file);
-        assert!(!s.binds.keys().any(|k| k.starts_with("main") || k == "Filemanager"));
+        assert!(!s
+            .binds
+            .keys()
+            .any(|k| k.starts_with("main") || k == "Filemanager"));
         assert_eq!(keys(&s, "panel", "Undo"), ["F9"]);
         assert_eq!(
             notes,
