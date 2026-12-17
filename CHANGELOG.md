@@ -5,6 +5,19 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+Found by trying each desktop and GUI program on a lived-in public config (#103-#115, #130-#135):
+
+- Hyprland: a pick of one of Hyprland's own binds is refused, naming the keys to press, unless `input:resolve_binds_by_sym` is on; with it off Hyprland matched the sent key as Escape and ran another bind (#161).
+- i3: blanks around `+` in a `bindsym` key are read as i3 reads them (`ctrl + F1` is ctrl+F1), not as a bind of `ctrl` alone (#159).
+- sxhkd: a hotkey that cycles through commands (`{floating,tiled}`) is listed once, its commands joined and marked "(alternates)"; a sequence item's leading blank is trimmed (#165).
+- GNOME (and every GTK accelerator reader): a key named without its `XF86` prefix (`<Super>AudioStop`) gets it, as mutter and GTK do, so a pick sends the right key (#166).
+- foot: the search and URL mode bindings are tagged with their mode (`[foot_mode=search]`, `[foot_mode=url]`), not listed as normal-mode keys (#160).
+- VS Code and Zed: a bind listed twice as the same entry, because its two `when`s or contexts reduce to the same scopes, is listed once (#168, #164).
+- GIMP: key-name aliases are one key (`Page_Up` is `Prior`), so a `shortcutsrc` line on `Prior` takes the key from GIMP's default, as GIMP does (#162).
+- LibreOffice: a key bound to a style is described by the style's name, as Customize › Keyboard shows it, not by the raw `.uno:StyleApply` command (#163).
+
 ## [1.5.1] - 2026-12-17
 
 ### Fixed
