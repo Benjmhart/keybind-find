@@ -248,8 +248,24 @@ fn parse(text: &[u8]) -> (Vec<(String, Bind)>, usize) {
         if matches!(first, b' ' | b'\t'..=b'\r') && cstr(&chain) != b"" && cstr(&command) != b"" {
             let pairs = expand(cstr(&chain), cstr(&command));
             let several = pairs.len() > 1;
+            // A run of one hotkey is one key whose presses run its commands in turn (`num_same` and `make_cycle`,
+            // `src/parse.c:2486-2505`; `src/types.c:61-66`): listed once. The shell ignores a command's outer blanks
+            // (` thunar` from `{firefox, thunar}`), so they are trimmed.
+            let mut runs: Vec<(Vec<u8>, Vec<String>)> = Vec::new();
             for (hotkey, cmd) in pairs {
-                let cmd = String::from_utf8_lossy(&cmd).into_owned();
+                let cmd = String::from_utf8_lossy(&cmd).trim().to_string();
+                match runs.last_mut() {
+                    Some((h, cmds)) if *h == hotkey => cmds.push(cmd),
+                    _ => runs.push((hotkey, vec![cmd])),
+                }
+            }
+            for (hotkey, cmds) in runs {
+                let cmd = cmds.join(" / ");
+                let shown = if cmds.len() > 1 {
+                    format!("{cmd} (alternates)")
+                } else {
+                    cmd.clone()
+                };
                 let Some(key) = key(&hotkey) else {
                     left_out += 1;
                     continue;
@@ -262,9 +278,9 @@ fn parse(text: &[u8]) -> (Vec<(String, Bind)>, usize) {
                     }
                 });
                 let desc = match (desc.is_empty(), several) {
-                    (true, _) => cmd.clone(),
+                    (true, _) => shown,
                     (false, false) => desc.clone(),
-                    (false, true) => format!("{desc}: {cmd}"),
+                    (false, true) => format!("{desc}: {shown}"),
                 };
                 binds.push((
                     category,
@@ -346,7 +362,7 @@ impl Chunk {
 
 /// The (hotkey, command) pairs one config entry expands to, in sxhkd's order: a port of `process_hotkey`'s loop
 /// (`src/parse.c:2451-2511`). A side that is one plain chunk is fixed (`CHECKCHUNK`); the loop runs while each other
-/// side still renders something. Identical consecutive hotkeys are each returned (sxhkd cycles their commands).
+/// side still renders something. Identical consecutive hotkeys are each returned (sxhkd cycles their commands; `parse` lists them once).
 fn expand(hotkey: &[u8], command: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
     let fixed = |mut chunks: Vec<Chunk>| match chunks.as_slice() {
         [c] if !c.sequence => (None, chunks.remove(0).text),
@@ -2793,6 +2809,28 @@ mod tests {
         assert_eq!(
             rows("# d\nsuper + {A,b}\n\tx\n"),
             (vec![row("sxhkd", "super+b", "d: x", "x")], 1)
+        );
+    }
+
+    #[test]
+    fn a_cycle_is_listed_once() {
+        // One hotkey with a command sequence: sxhkd runs the commands in turn, one per press.
+        assert_eq!(
+            rows("# toggle\nsuper + space\n\tbspc node -t \"~\"{floating,tiled}\n").0,
+            [row(
+                "node",
+                "super+space",
+                "toggle: bspc node -t \"~\"floating / bspc node -t \"~\"tiled (alternates)",
+                "bspc node -t \"~\"floating / bspc node -t \"~\"tiled"
+            )]
+        );
+        // A sequence item after `, ` (here past a `\` continuation) has no leading blank.
+        assert_eq!(
+            rows("super + {a,b}\n\t{firefox, \\\n\tthunar}\n").0,
+            [
+                row("sxhkd", "super+a", "firefox", "firefox"),
+                row("sxhkd", "super+b", "thunar", "thunar"),
+            ]
         );
     }
 
