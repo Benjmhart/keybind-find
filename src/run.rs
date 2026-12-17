@@ -1064,11 +1064,15 @@ mod tests {
         assert!(on(
             r#"{"option": "input:resolve_binds_by_sym", "bool": true, "set": true }"#
         ));
-        assert!(on(r#"{"option": "input:resolve_binds_by_sym", "int": 1, "set": true}"#));
+        assert!(on(
+            r#"{"option": "input:resolve_binds_by_sym", "int": 1, "set": true}"#
+        ));
         assert!(!on(
             r#"{"option": "input:resolve_binds_by_sym", "bool": false, "set": false }"#
         ));
-        assert!(!on(r#"{"option": "input:resolve_binds_by_sym", "int": 0, "set": false}"#));
+        assert!(!on(
+            r#"{"option": "input:resolve_binds_by_sym", "int": 0, "set": false}"#
+        ));
         assert!(!on("no such option"));
         assert!(!binds_by_sym(Err(anyhow::anyhow!("hyprctl: not found"))));
     }
