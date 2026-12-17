@@ -966,6 +966,9 @@ default layout's scrolling keys are listed (`shift+Prior`, `shift+Up`, …; they
 such as vim runs); a profile using another layout isn't followed, and the rest of a layout is what keys send to the
 program, not Konsole shortcuts. Keys keybind-find can't send (keypad keys) are left out, counted in one line.
 
+Monitor for Prompt fires only once the shell marks its prompt (shell integration, OSC 133): until then Konsole hides
+the action, and its key does nothing.
+
 Konsole runs every window and tab of one launch in one process. With a single shell the program inside is found as in
 any terminal; with tabs (they share one `WINDOWID`) you get the one-line warning and Konsole's own shortcuts, without
 the program inside.
