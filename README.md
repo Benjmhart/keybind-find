@@ -32,7 +32,7 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | niri | its binds from your `config.kdl` (following `include`), each with its `hotkey-overlay-title` or else its action, and the focused window from `niri msg` | none; niri's own binds are listed, not sent ([below](#niri)) |
 | labwc | the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them, grouped under the comments that head them | none; no focused window is read ([below](#labwc)) |
 | other Wayland compositors (river, wayfire, …) | espanso only: the focused window isn't read, so no app below | untested |
-| alacritty | its keys: alacritty's defaults merged with your `[[keyboard.bindings]]` | none |
+| alacritty | its keys: alacritty's defaults merged with your `[[keyboard.bindings]]`; a key that works only in Vi mode or while searching is tagged with the states it works in (`[alacritty_mode=vi]`, `[alacritty_mode=search,vi_search]`: normal, vi, search, or search from Vi mode), since keybind-find can't tell which mode alacritty is in; the scrolling keys (shift+PageUp, …) don't work while a full-screen program such as vim or less runs | none |
 | Ghostty | its keys from `ghostty +list-keybinds`, as your config sets them | none ([below](#ghostty)) |
 | WezTerm | its keys from `wezterm show-keys`, as WezTerm reads your `wezterm.lua` (defaults, key tables, leader), and the program in its focused pane | none ([below](#wezterm)) |
 | kitty | its default shortcuts for its version (0.49.2 built in) with your `kitty.conf` maps on top | none; the program in a tab needs remote control ([below](#kitty)) |

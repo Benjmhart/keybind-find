@@ -4,8 +4,9 @@
 
 use super::alacritty_defaults::DEFAULTS;
 use crate::context::Context;
-use crate::sheet::{chord, Bind, Sheet};
+use crate::sheet::{chord, Bind, Name, Sheet, Values};
 use anyhow::Context as _;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use toml::{Table, Value};
 
@@ -117,6 +118,45 @@ impl Binding {
             self.mode.join("|")
         }
     }
+}
+
+/// The states of alacritty's two user modes, Vi and Search, a binding fires in, by alacritty's rule (all of `mode` on,
+/// none of `notmode`: `is_triggered_by`, `config/bindings.rs:54-61` at v0.17.0), as `{alacritty_mode: states}`; empty
+/// for all four (keybind-find can't read the mode, so it is a tag, never a filter). `None`: it never fires. The
+/// modes the program inside sets (Alt, AppCursor, AppKeypad) aren't tagged.
+fn mode_when(mode: &[&str], notmode: &[&str]) -> Option<BTreeMap<Name, Values>> {
+    const STATES: [(&str, bool, bool); 4] = [
+        ("normal", false, false),
+        ("vi", true, false),
+        ("search", false, true),
+        ("vi_search", true, true),
+    ];
+    // Whether mode `m` is on in a state; `None` for a mode the program inside sets.
+    let on = |m: &str, vi: bool, search: bool| match m {
+        "Vi" => Some(vi),
+        "Search" => Some(search),
+        _ => None,
+    };
+    let states: Vec<Name> = STATES
+        .iter()
+        .filter(|(_, vi, search)| {
+            mode.iter().all(|m| on(m, *vi, *search) != Some(false))
+                && !notmode.iter().any(|m| on(m, *vi, *search) == Some(true))
+        })
+        .map(|(n, ..)| n.parse().expect("a state is a name"))
+        .collect();
+    let mut when = BTreeMap::new();
+    match states.len() {
+        0 => return None,
+        4 => {}
+        _ => {
+            when.insert(
+                "alacritty_mode".parse().expect("a scope name"),
+                states.try_into().expect("states are distinct"),
+            );
+        }
+    }
+    Some(when)
 }
 
 /// Actions that do nothing visible: as a user binding they unbind the defaults they overlap.
@@ -291,10 +331,15 @@ fn parse_reporting(toml_text: &str) -> anyhow::Result<(Sheet, Vec<String>)> {
     };
     // Only bindings active in exactly the same modes share an entry: (category, chord, excluded modes) → index.
     let mut entries: Vec<(String, String, Vec<&str>, usize)> = Vec::new();
+    let mut never = 0;
     for b in user.into_iter().chain(defaults) {
         if UNBIND.contains(&b.desc.as_str()) {
             continue;
         }
+        let Some(when) = mode_when(&b.mode, &b.notmode) else {
+            never += 1;
+            continue;
+        };
         let key = chord(&b.mods, &b.keysym);
         let category = b.category();
         let binds = sheet.binds.entry(category.clone()).or_default();
@@ -313,11 +358,16 @@ fn parse_reporting(toml_text: &str) -> anyhow::Result<(Sheet, Vec<String>)> {
                     key,
                     desc: b.desc.clone(),
                     action: b.desc,
-                    when: Default::default(),
+                    when,
                     run: Vec::new(),
                 });
             }
         }
+    }
+    if never > 0 {
+        notes.push(format!(
+            "leaving out {never} binding(s) that need a mode they also exclude (alacritty never fires them)"
+        ));
     }
     Ok((sheet, notes))
 }
@@ -751,6 +801,66 @@ mod tests {
         // Untouched defaults are still there.
         assert_eq!(desc(&sheet, "alacritty", "ctrl+shift+v"), Some("Paste"));
         assert_eq!(desc(&sheet, "Search", "Escape"), Some("SearchCancel"));
+    }
+
+    #[test]
+    fn modes_become_an_alacritty_mode_tag() {
+        let tag = |mode: &str| -> Option<String> {
+            let b = binding("a", None, Some(mode), "Copy".into(), true).unwrap();
+            mode_when(&b.mode, &b.notmode).map(|w| crate::scope::tags(&w))
+        };
+        // The story's table: each mode string → the states it fires in.
+        for (mode, want) in [
+            ("Alt", ""),
+            ("Vi", " [alacritty_mode=vi,vi_search]"),
+            ("Vi|~Search", " [alacritty_mode=vi]"),
+            ("Vi|Search", " [alacritty_mode=vi_search]"),
+            ("Search", " [alacritty_mode=search,vi_search]"),
+            ("Search|~Vi", " [alacritty_mode=search]"),
+            ("~Vi", " [alacritty_mode=normal,search]"),
+            ("~Search", " [alacritty_mode=normal,vi]"),
+            ("~Vi|~Search", " [alacritty_mode=normal]"),
+            // A program-set mode adds no tag.
+            ("Vi|~Search|AppCursor", " [alacritty_mode=vi]"),
+        ] {
+            assert_eq!(tag(mode).as_deref(), Some(want), "{mode}");
+        }
+        assert_eq!(tag("Vi|~Vi"), None);
+        // Never firing: left out, with a note.
+        let (sheet, notes) = parse_reporting(
+            "[[keyboard.bindings]]\nkey = \"x\"\nmode = \"Search|~Search\"\naction = \"Copy\"\n",
+        )
+        .unwrap();
+        assert!(sheet
+            .binds
+            .get("Search")
+            .is_none_or(|b| b.iter().all(|b| b.key != "x")));
+        assert!(
+            notes.iter().any(|n| n.contains("leaving out 1 binding")),
+            "{notes:?}"
+        );
+        // The defaults: a shared entry keeps one tag; tags per pinned row kind.
+        let sheet = parse("").unwrap();
+        let when = |cat: &str, key: &str| {
+            let b = sheet.binds[cat].iter().find(|b| b.key == key).unwrap();
+            crate::scope::tags(&b.when)
+        };
+        assert_eq!(when("Vi", "y"), " [alacritty_mode=vi]");
+        assert_eq!(when("Vi|Search", "Return"), " [alacritty_mode=vi_search]");
+        assert_eq!(when("Search", "Return"), " [alacritty_mode=search]");
+        assert_eq!(
+            when("Search", "Escape"),
+            " [alacritty_mode=search,vi_search]"
+        );
+        assert_eq!(
+            when("alacritty", "ctrl+shift+f"),
+            " [alacritty_mode=normal,vi]"
+        );
+        assert_eq!(when("alacritty", "shift+Prior"), "");
+        assert_eq!(
+            when("alacritty", "ctrl+shift+space"),
+            " [alacritty_mode=normal,vi]"
+        );
     }
 
     #[test]

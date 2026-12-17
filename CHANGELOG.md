@@ -5,6 +5,10 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- alacritty: a key that works only in Vi mode or while searching is tagged with the states it works in (`[alacritty_mode=vi]`, `[alacritty_mode=search,vi_search]`), not listed as a key that works any time; a binding that needs a mode it also excludes, which alacritty never fires, is left out with a note.
+
 ## [1.5.2] - 2026-12-17
 
 ### Fixed
