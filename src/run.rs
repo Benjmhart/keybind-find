@@ -298,6 +298,29 @@ fn send_with(
             e.bind.key
         );
     }
+    // Any other key pressed with wtype lands on the same keycode 1 (wtype puts the n-th keysym of a call on evdev code
+    // n), so with the option off a Hyprland bind on the chord's modifiers + Escape would run instead of the key.
+    if !dry_run
+        && wayland
+        && session == Some("hyprland")
+        && !matches!(e.provider.as_str(), "hyprland" | "espanso")
+        && e.bind.run.is_empty()
+        && !binds_by_sym(crate::context::run(
+            "hyprctl",
+            &["-j", "getoption", "input:resolve_binds_by_sym"],
+        ))
+    {
+        if let Some(chord) = escape_clash(
+            &e.bind.key,
+            crate::context::run("hyprctl", &["-j", "binds"]),
+        ) {
+            bail!(
+                "can't send {chord}: wtype's key reaches Hyprland as Escape and Hyprland has a bind on {}+Escape (unless input:resolve_binds_by_sym is on): press {} yourself",
+                chord.rsplit_once('+').map_or("", |(m, _)| m),
+                e.bind.key
+            );
+        }
+    }
     check(e, wayland, portal)?;
     if portal {
         // An espanso trigger is typed, not pressed. A portal failure still names the keys.
@@ -334,6 +357,52 @@ fn binds_by_sym(reply: anyhow::Result<String>) -> bool {
         .and_then(|r| serde_json::from_str(&r).ok())
         .unwrap_or_default();
     v["bool"] == true || v["int"].as_i64().is_some_and(|i| i != 0)
+}
+
+/// The first chord of `key` that Hyprland, matching by keycode, would read as a bind of its own on the same modifiers +
+/// Escape (`binds`: `hyprctl -j binds`). wtype gives a call's first keysym evdev code 1, Escape in every layout, and
+/// each new keysym the next code. ponytail: only code 1 is checked; a sequence's later keys land on the layout's digit
+/// row (codes 2-11) and the active submap isn't read: read the layout if that bites.
+fn escape_clash(key: &str, binds: anyhow::Result<String>) -> Option<String> {
+    // X's masks, as Hyprland's `modmask`; lock states (caps 2, num 16, Mod3 32) left out on both sides.
+    let bit = |m: &str| match m {
+        "shift" => 1,
+        "ctrl" => 4,
+        "alt" | "mod1" => 8,
+        "super" | "mod4" => 64,
+        "mod5" => 128,
+        _ => 0,
+    };
+    let binds: serde_json::Value = serde_json::from_str(&binds.ok()?).ok()?;
+    let escapes: Vec<u64> = binds
+        .as_array()?
+        .iter()
+        .filter(|b| {
+            b["key"]
+                .as_str()
+                .is_some_and(|k| k.eq_ignore_ascii_case("escape"))
+                // `code:9` (X keycode 9 is evdev 1; Hyprland matches either, src/keybinds/Key.cpp:105).
+                || b["keycode"] == 9
+        })
+        .filter(|b| b["mouse"] != true)
+        .filter_map(|b| b["modmask"].as_u64())
+        .map(|m| m & !(2 | 16 | 32))
+        .collect();
+    let mut first = None;
+    key.split_whitespace().find_map(|chord| {
+        let (mods, keysym) = chord.rsplit_once('+').unwrap_or(("", chord));
+        // wtype reads keysym names case-insensitively; an uppercase letter is sent with shift.
+        let upper = keysym.len() == 1 && keysym.as_bytes()[0].is_ascii_uppercase();
+        let keysym = keysym.to_ascii_lowercase();
+        if *first.get_or_insert_with(|| keysym.clone()) != keysym {
+            return None;
+        }
+        let mask = mods
+            .split('+')
+            .map(bit)
+            .fold(if upper { 1 } else { 0 }, |a, b| a | b);
+        escapes.contains(&mask).then(|| chord.to_string())
+    })
 }
 
 /// Starts `argv` detached from our stdio and doesn't wait for it.
@@ -1056,6 +1125,45 @@ mod tests {
             .unwrap();
             assert_eq!(*ran.borrow(), 1, "{session:?}");
         }
+    }
+
+    #[test]
+    fn hyprland_escape_clash() {
+        let binds = |j: &str| Ok(j.to_string());
+        let hypr = r#"[{"key": "Escape", "modmask": 64, "mouse": false},
+            {"key": "escape", "modmask": 13, "mouse": false},
+            {"key": "Escape", "modmask": 4, "mouse": true},
+            {"key": "Return", "modmask": 0, "mouse": false},
+            {"key": "", "keycode": 9, "modmask": 72, "mouse": false}]"#;
+        assert_eq!(
+            escape_clash("super+t", binds(hypr)).as_deref(),
+            Some("super+t")
+        );
+        // ctrl+alt+shift (13), with a lock bit on Hyprland's side ignored.
+        assert_eq!(
+            escape_clash("ctrl+alt+T", binds(&hypr.replace("13", "31"))).as_deref(),
+            Some("ctrl+alt+T")
+        );
+        // A mouse bind, other modifiers, no modifiers.
+        assert_eq!(escape_clash("ctrl+t", binds(hypr)), None);
+        assert_eq!(escape_clash("alt+t", binds(hypr)), None);
+        assert_eq!(escape_clash("t", binds(hypr)), None);
+        // A `code:9` bind.
+        assert_eq!(
+            escape_clash("super+alt+t", binds(hypr)).as_deref(),
+            Some("super+alt+t")
+        );
+        // A later chord: the same keysym is on code 1 again; another keysym isn't.
+        assert_eq!(
+            escape_clash("ctrl+x super+x", binds(hypr)).as_deref(),
+            Some("super+x")
+        );
+        assert_eq!(escape_clash("ctrl+x super+s", binds(hypr)), None);
+        // No answer from hyprctl: nothing known to clash.
+        assert_eq!(
+            escape_clash("super+t", Err(anyhow::anyhow!("no hyprctl"))),
+            None
+        );
     }
 
     #[test]

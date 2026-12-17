@@ -735,7 +735,9 @@ Picking one of Hyprland's own binds sends its keys with wtype only when `input:r
 (`hl.config({ input = { resolve_binds_by_sym = true } })`; `input:resolve_binds_by_sym = true` before 0.56). By default
 Hyprland matches binds against the key its own layout gives a keycode, not the key wtype sends, so a different bind
 (mods+Escape) would run: keybind-find refuses the pick instead and says which keys to press. An app's keys are sent
-either way.
+either way, unless Hyprland has a bind on the same modifiers + Escape: with the option off that bind would run instead
+of the app's key, so the pick is refused the same way. (Only the first key of a sequence is checked this way; the
+active submap isn't read.)
 
 The e2e test runs Hyprland 0.57.0 headless (nested in a headless labwc, on the host's GPU render node: Hyprland has no
 software renderer, so the phase is skipped on a host with none) and checks a key of its test config, the focused
