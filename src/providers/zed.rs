@@ -288,18 +288,24 @@ fn build(keymaps: &[(&str, Value)], notes: &mut Vec<String>) -> (Sheet, usize, u
         if e.scopes.is_none() {
             bad_contexts += 1;
         }
-        let category = e.action.split_once("::").map_or("zed", |(ns, _)| ns);
-        sheet
-            .binds
-            .entry(category.to_string())
-            .or_default()
-            .push(Bind {
-                key,
-                desc: e.desc,
-                action: e.action,
-                when: e.scopes.as_ref().map(scopes_of).unwrap_or_default(),
-                run: Vec::new(),
-            });
+        let category = e
+            .action
+            .split_once("::")
+            .map_or("zed", |(ns, _)| ns)
+            .to_string();
+        let bind = Bind {
+            key,
+            desc: e.desc,
+            action: e.action,
+            when: e.scopes.as_ref().map(scopes_of).unwrap_or_default(),
+            run: Vec::new(),
+        };
+        // Contexts that differ only in what scopes can't hold (`FileFinder || …` and `TextFinder || …`) give the same
+        // bind: listed once.
+        let binds = sheet.binds.entry(category).or_default();
+        if !binds.contains(&bind) {
+            binds.push(bind);
+        }
     }
     (sheet, left_out, bad_contexts)
 }
@@ -668,20 +674,26 @@ mod tests {
         }
         // Binds listed and keys left out, per base keymap, without and with vim mode.
         for (base, plain, with_vim, left) in [
-            ("Zed", 917, 1795, 45),
-            ("VSCode", 928, 1806, 45),
-            ("JetBrains", 993, 1871, 46),
-            ("SublimeText", 957, 1835, 45),
-            ("Atom", 962, 1839, 45),
-            ("TextMate", 917, 1795, 45),
-            ("Emacs", 1014, 1892, 45),
-            ("Cursor", 945, 1823, 45),
+            ("Zed", 891, 1768, 45),
+            ("VSCode", 901, 1778, 45),
+            ("JetBrains", 967, 1844, 46),
+            ("SublimeText", 931, 1808, 45),
+            ("Atom", 936, 1812, 45),
+            ("TextMate", 891, 1768, 45),
+            ("Emacs", 988, 1865, 45),
+            ("Cursor", 919, 1796, 45),
             ("None", 0, 0, 0),
         ] {
             for (vim, want) in [(false, plain), (true, with_vim)] {
                 let (s, l, bad, notes) = sheet_of(base, vim, &[]);
                 assert_eq!((all(&s).len(), l, bad), (want, left, 0), "{base} vim={vim}");
                 assert!(notes.is_empty(), "{notes:?}");
+                // Contexts that reduce to the same scopes list a bind once (`ctrl+k pane::SplitUp` in two).
+                for (c, binds) in &s.binds {
+                    for (i, b) in binds.iter().enumerate() {
+                        assert!(!binds[..i].contains(b), "{base} vim={vim} {c}: {b:?}");
+                    }
+                }
                 for b in all(&s) {
                     assert!(
                         b.key.parse::<keybind_find_sheet::Key>().is_ok(),
@@ -805,7 +817,7 @@ mod tests {
         };
         // No files at all: the defaults, silently.
         let (s, facts, notes) = read(None, &env_of(None));
-        assert_eq!(all(&s).len(), 917);
+        assert_eq!(all(&s).len(), 891);
         assert!(!facts.contains_key("extension") && others(notes).is_empty());
         // Unset and empty XDG_CONFIG_HOME: `~/.config/zed`; set: that.
         let dot = h.join(".config/zed");
@@ -817,7 +829,7 @@ mod tests {
                 Some(dot.clone()),
                 "{xdg:?}"
             );
-            assert_eq!(all(&read(None, &env_of(xdg)).0).len(), 928);
+            assert_eq!(all(&read(None, &env_of(xdg)).0).len(), 901);
         }
         let xdg = h.join("xdg");
         assert_eq!(
@@ -834,12 +846,12 @@ mod tests {
         std::fs::write(flatpak.join("keymap.json"), "not json").unwrap();
         let (s, _, notes) = read(None, &env_of(None));
         let notes = others(notes);
-        assert_eq!((all(&s).len(), notes.len()), (917, 1), "{notes:?}");
+        assert_eq!((all(&s).len(), notes.len()), (891, 1), "{notes:?}");
         assert!(notes[0].ends_with("; leaving it out"), "{notes:?}");
         std::fs::write(flatpak.join("keymap.json"), r#"{"bindings": {}}"#).unwrap();
         let (s, _, notes) = read(None, &env_of(None));
         let notes = others(notes);
-        assert_eq!((all(&s).len(), notes.len()), (917, 1), "{notes:?}");
+        assert_eq!((all(&s).len(), notes.len()), (891, 1), "{notes:?}");
         assert!(
             notes[0].starts_with("keymap.json isn't a list"),
             "{notes:?}"
@@ -849,7 +861,7 @@ mod tests {
         std::fs::write(flatpak.join("settings.json"), r#"{"base_keymap": "Vim"}"#).unwrap();
         let (s, _, notes) = read(None, &env_of(None));
         let notes = others(notes);
-        assert_eq!((all(&s).len(), notes.len()), (917, 1), "{notes:?}");
+        assert_eq!((all(&s).len(), notes.len()), (891, 1), "{notes:?}");
         assert!(notes[0].contains("base_keymap \"Vim\""), "{notes:?}");
         // `None`: no defaults, so nothing left out and no line; the user's keymap still loads.
         std::fs::write(flatpak.join("settings.json"), r#"{"base_keymap": "None"}"#).unwrap();
@@ -873,7 +885,7 @@ mod tests {
             std::fs::write(flatpak.join("settings.json"), text).unwrap();
             let (s, _, notes) = read(None, &env_of(None));
             let notes = others(notes);
-            assert_eq!((all(&s).len(), notes.len()), (917, 1), "{text}: {notes:?}");
+            assert_eq!((all(&s).len(), notes.len()), (891, 1), "{text}: {notes:?}");
             assert!(notes[0].contains(note), "{text}: {notes:?}");
         }
         // An action of the wrong shape: that binding left out (nothing removed), one note.
@@ -928,7 +940,7 @@ mod tests {
         std::fs::create_dir_all(&xdg_zed).unwrap();
         std::fs::copy(fixture("settings.json"), xdg_zed.join("settings.json")).unwrap();
         let xdg_env = env_of(Some(h.join("xdg").display().to_string()));
-        assert_eq!(all(&read(None, &xdg_env).0).len(), 928);
+        assert_eq!(all(&read(None, &xdg_env).0).len(), 901);
         let _ = std::fs::remove_dir_all(&h);
     }
 
