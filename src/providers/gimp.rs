@@ -2,6 +2,7 @@
 //! source's menu labels), with the user's `shortcutsrc` laid over them as GIMP lays it (`app/menus/shortcuts-rc.c`):
 //! GIMP ignores the file's commented lines and takes its defaults from its code. Nothing is run but `gimp --version`.
 
+use super::inkscape::keyval_name;
 use super::openbox::is_keysym;
 use super::pinned;
 use crate::sheet::{chord, Bind, Sheet, Source};
@@ -399,7 +400,8 @@ const RELEASE: u16 = 1 << 10;
 const UNSENDABLE: u16 = MOD2 | MOD3 | MOD5 | HYPER | META | RELEASE;
 
 /// An accelerator as `gtk_accelerator_parse` leaves it: GTK's modifier bits and the key's name (`gdk_keyval_to_lower`
-/// of a letter, `XF86` put back on GDK's names for XF86 keys). Two accelerators are the same chord when equal.
+/// of a letter, `XF86` put back on GDK's names for XF86 keys, a keysym's aliases by its first name: `Page_Up` is
+/// `Prior`). Two accelerators are the same chord when equal.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct Accel {
     mods: u16,
@@ -438,7 +440,7 @@ fn parse_accel(s: &str) -> Option<Accel> {
     } else if !is_keysym(rest) && is_keysym(&format!("XF86{rest}")) {
         format!("XF86{rest}")
     } else {
-        rest.to_string()
+        keyval_name(rest).to_string()
     };
     Some(Accel { mods, key })
 }
@@ -778,6 +780,10 @@ mod tests {
             ("Cut", "XF86Cut"),
             ("XF86ZoomIn", "XF86ZoomIn"),
             ("<Foo>x", "x"),
+            // A keysym's aliases by its first name, as the other providers name it.
+            ("Page_Up", "Prior"),
+            ("<Primary>Page_Down", "ctrl+Next"),
+            ("KP_Page_Up", "KP_Prior"),
             // Left out: unsendable modifiers, a keycode, a name with no keysym (case-sensitive).
             ("<Hyper>r", "!"),
             ("<Meta>r", "!"),
@@ -797,6 +803,11 @@ mod tests {
         assert_eq!(parse_accel("Cut"), parse_accel("XF86Cut"));
         assert_eq!(parse_accel("<Ctrl>KP_Add"), parse_accel("<Primary>KP_Add"));
         assert_ne!(parse_accel("<Mod4>r"), parse_accel("<Super>r"));
+        assert_eq!(parse_accel("Prior"), parse_accel("Page_Up"));
+        // One key: a user `Prior` takes the default `Page_Up` from layers-select-previous.
+        let acts = overlay(b"(action \"view-zoom-in\" \"Prior\")");
+        assert!(acts["layers-select-previous"].current.is_empty());
+        assert_eq!(keys(&acts, "view-zoom-in"), ["Prior"]);
     }
 
     #[test]

@@ -473,10 +473,20 @@ fn parse_accel(s: &str) -> Option<Accel> {
         return None;
     }
     // `gdk_keyval_to_lower` (`:1429`), for the letters. ponytail: other cased keysyms (`Aacute`) keep their case.
-    // GTK compares keyvals: a name sharing its keyval with another is `XKeysymToString`'s (keysymdef.h's first),
-    // the name a pressed key gets (`xmodmap -pke`), so key search matches it.
-    // ponytail: the aliases presets use; keysymdef.h has more (`Henkan`, `Hangul_switch`, …).
-    let rest = match rest {
+    let rest = keyval_name(rest);
+    let key = if rest.len() == 1 {
+        rest.to_ascii_lowercase()
+    } else {
+        rest.to_string()
+    };
+    Some(Accel { mods, key })
+}
+
+/// GTK compares keyvals: a name sharing its keyval with another is `XKeysymToString`'s (keysymdef.h's first), the
+/// name a pressed key gets (`xmodmap -pke`), so key search matches it.
+/// ponytail: the aliases presets use; keysymdef.h has more (`Henkan`, `Hangul_switch`, …).
+pub(super) fn keyval_name(name: &str) -> &str {
+    match name {
         "Page_Up" => "Prior",
         "Page_Down" => "Next",
         "KP_Page_Up" => "KP_Prior",
@@ -485,13 +495,7 @@ fn parse_accel(s: &str) -> Option<Accel> {
         "quoteright" => "apostrophe",
         "quoteleft" => "grave",
         r => r,
-    };
-    let key = if rest.len() == 1 {
-        rest.to_ascii_lowercase()
-    } else {
-        rest.to_string()
-    };
-    Some(Accel { mods, key })
+    }
 }
 
 /// The accelerator in keybind-find's notation; `None`: a modifier keybind-find can't send.
