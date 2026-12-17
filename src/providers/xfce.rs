@@ -116,8 +116,10 @@ fn parse(text: &str) -> (Sheet, usize) {
 
 /// A GTK accelerator (`<Primary><Alt>Delete`) in keybind-find's notation (`ctrl+alt+Delete`); `None` for `<Meta>`,
 /// `<Hyper>`, `<Release>`, a `<ModN>` other than 1 and 4, a keycode, or a key not shaped like a keysym name. Modifier
-/// names in any case, as GTK's `gtk_accelerator_parse`; a single letter is lower case.
-// ponytail: no keysym table; any well-formed name (a letter, then letters, digits and `_`) passes as a keysym.
+/// names in any case, as GTK's `gtk_accelerator_parse`; a single letter is lower case. A name that is no keysym but is one
+/// with `XF86` in front (`AudioStop`) gets it: GTK 3.24.52 names those keys without it and takes either
+/// (`gdk/gdkkeynames.c:94-95`), and mutter 51.1 retries with it (`src/core/meta-accel-parse.c:302-306`).
+// ponytail: otherwise names aren't looked up; any well-formed name (a letter, then letters, digits and `_`) passes.
 pub(crate) fn gtk_accel(accel: &str) -> Option<String> {
     let mut mods = Vec::new();
     let mut rest = accel;
@@ -140,7 +142,17 @@ pub(crate) fn gtk_accel(accel: &str) -> Option<String> {
             if c.is_ascii_alphabetic()
                 && rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') =>
         {
-            rest.to_string()
+            let known = |name: &str| {
+                crate::portal::KEYSYMS
+                    .lines()
+                    .any(|l| l.split_once(' ').is_some_and(|(n, _)| n == name))
+            };
+            let xf86 = format!("XF86{rest}");
+            if !known(rest) && known(&xf86) {
+                xf86
+            } else {
+                rest.to_string()
+            }
         }
         _ => return None,
     };
@@ -277,6 +289,10 @@ mod tests {
             ("<Shift><Primary>a", Some("ctrl+shift+a")),
             ("<Super>A", Some("super+a")),
             ("XF86Mail", Some("XF86Mail")),
+            // GTK's and mutter's names leave `XF86` out; a name only XF86keysym.h has is sent with it.
+            ("<Super>AudioStop", Some("super+XF86AudioStop")),
+            ("Mail", Some("XF86Mail")),
+            ("<Super>Foo", Some("super+Foo")),
             ("<Primary><Alt>KP_1", Some("ctrl+alt+KP_1")),
             ("<Alt>space", Some("alt+space")),
             ("<Super>1", Some("super+1")),
