@@ -1025,7 +1025,8 @@ Keys go as X keysyms, which the desktop looks up in your current layout (here an
 
 Under i3, keybind-find asks the running i3 for the config it loaded (`i3-msg -t get_config`) and reads its
 `bindsym` lines as sway's are read: top-level binds under `i3`, a mode's under the mode's name; blanks around a `+` in
-a key (`ctrl + F1`), which i3 allows and sway doesn't, are read as i3 reads them. The files on disk are
+a key (`ctrl + F1`), and a modifier followed by a blank with no `+` (`Mod4 q`), which i3 allows and sway doesn't, are
+read as i3 reads them. The files on disk are
 not read: i3 4.20 and newer reply with every file it included and its variables already replaced, so
 `set_from_resource` values are right too; before 4.20 there is no `include`, keybind-find replaces the variables
 itself (matching their case exactly, where i3 ignores case), and `set_from_resource` variables stay as written. `bindcode` lines (keycodes, with no key name to show or send) are left out, counted in one line. A key

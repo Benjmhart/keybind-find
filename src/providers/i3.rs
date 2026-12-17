@@ -109,9 +109,10 @@ fn from_files(
     Ok((sheet, notes))
 }
 
-/// `bindsym ctrl + F1 …` → `bindsym ctrl+F1 …`. i3 skips blanks before every token (`src/config_parser.c:184` at
-/// 4.25.1) and reads a key's modifiers and each `+` as tokens of their own (`parser-specs/config.spec:447-452`), so
-/// blanks around a `+` are allowed; sway's parser takes the keys as one word. Other lines are returned as they are.
+/// `bindsym ctrl + F1 …` → `bindsym ctrl+F1 …`, `bindsym Mod4 q …` → `bindsym Mod4+q …`. i3 skips blanks before every
+/// token (`src/config_parser.c:184` at 4.25.1) and reads a key's modifiers and each `+` as tokens of their own
+/// (`parser-specs/config.spec:447-452`), so blanks around a `+`, or after a modifier with no `+` at all, are allowed;
+/// sway's parser takes the keys as one word. Other lines are returned as they are.
 fn join_plus(line: &str) -> String {
     if first_word(line) != "bindsym" {
         return line.into();
@@ -128,13 +129,45 @@ fn join_plus(line: &str) -> String {
     }
     loop {
         let (at, next) = word(end);
-        if at == next || !(line[..end].ends_with('+') || line[at..].starts_with('+')) {
+        let last = line[..end]
+            .rsplit(['+', ' ', '\t'])
+            .next()
+            .unwrap_or_default();
+        if at == next
+            || !(line[..end].ends_with('+') || line[at..].starts_with('+') || is_modifier(last))
+        {
             break;
         }
         end = next;
     }
-    let keys: String = line[start..end].split_whitespace().collect();
+    let mut keys = String::new();
+    for w in line[start..end].split_whitespace() {
+        if !(keys.is_empty() || keys.ends_with('+') || w.starts_with('+')) {
+            keys.push('+');
+        }
+        keys.push_str(w);
+    }
     format!("{}{keys}{}", &line[..start], &line[end..])
+}
+
+/// One of i3's modifier names (`config.spec:447`, matched without regard to case, `config_parser.c:195`).
+fn is_modifier(word: &str) -> bool {
+    const NAMES: [&str; 13] = [
+        "Mod1",
+        "Mod2",
+        "Mod3",
+        "Mod4",
+        "Mod5",
+        "Shift",
+        "Control",
+        "Ctrl",
+        "Mode_switch",
+        "Group1",
+        "Group2",
+        "Group3",
+        "Group4",
+    ];
+    NAMES.iter().any(|n| n.eq_ignore_ascii_case(word))
 }
 
 fn first_word(line: &str) -> &str {
@@ -232,11 +265,16 @@ mod tests {
             "bindsym ctrl + F1 exec a\n",
             "bindsym --release Mod4 +Shift+ q exec b\n",
             "mode \"m\" {\nbindsym Mod1 + x exec c + d\n}\n",
+            "bindsym Mod4 q kill\n",
+            "bindsym --release mod1 Shift r restart\n",
         )}]});
         let (s, _) = from_reply(&reply.to_string()).unwrap();
         assert_eq!(find(&s, "i3", "ctrl+F1").unwrap().desc, "exec a");
         assert_eq!(find(&s, "i3", "super+shift+q").unwrap().desc, "exec b");
         assert_eq!(find(&s, "m", "alt+x").unwrap().desc, "exec c + d");
+        // A modifier with no `+` after it (i3 reads it as a token of its own).
+        assert_eq!(find(&s, "i3", "super+q").unwrap().desc, "kill");
+        assert_eq!(find(&s, "i3", "alt+shift+r").unwrap().desc, "restart");
     }
 
     #[test]
