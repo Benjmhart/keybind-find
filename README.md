@@ -317,7 +317,8 @@ Over a LibreOffice window, keybind-find lists the shortcuts of the module in fro
 `LibreOffice`, each global key only where the module doesn't bind that key, as LibreOffice looks a key up. Each is described by the command's name as
 LibreOffice's command description gives it, the text Tools › Customize › Keyboard shows (`Bold`, `Find and Replace`):
 its label from the module's commands, else the generic ones (each under `Commands`, then `Popups`), with `~` and
-trailing dots removed. `keybind-find dump libreoffice` from a terminal lists Writer's, with a note.
+trailing dots removed; a style command with no label (`.uno:StyleApply?Style:string=Code&…`, a key you gave a style)
+by its style's name (`Code`). `keybind-find dump libreoffice` from a terminal lists Writer's, with a note.
 
 Nothing is built in: the keys are read from your installation, as LibreOffice's configuration reads them at start:
 
@@ -351,6 +352,8 @@ Limits:
 - With no UI locale in your profile, labels are `en-US`'s where LibreOffice uses the system language.
 - A change made a moment ago may not be listed yet (LibreOffice writes the file a little later).
 - The language fallback for labels is the language part only, and the product name is always `LibreOffice`.
+- A style command is named by the style's name, not the display name the open document gives it (a built-in style
+  may show translated there, and LibreOffice shows the command for a style the document lacks).
 - `+` and `*` are listed as `KP_Add` and `KP_Multiply` (with Shift on most layouts they would arrive as another key);
   other symbols (`less`, `asciitilde`, `colon`, `numbersign`) are listed as their keysyms and may need Shift on your
   layout. F13, F14, F16, F18 and F20 are listed as such, though LibreOffice's GTK backend reads them as PROPERTIES,

@@ -890,6 +890,7 @@ fn to_sheet(
             .collect();
         let desc = reg
             .label(module.labels, command, locale)
+            .or_else(|| style_label(command).map(str::to_string))
             .unwrap_or_else(|| command.clone());
         sheet.binds.entry(cat.to_string()).or_default().push(Bind {
             key: chord(&names, &sym),
@@ -916,6 +917,24 @@ fn to_sheet(
         notes.push(format!("leaving out: {}", parts.join(", ")));
     }
     sheet
+}
+
+/// Tools › Customize › Keyboard's label for a command with none (`GetLabel4Command`,
+/// `cui/source/customize/acccfg.cxx:1867-1899`): a style command's style, as `SfxStylesInfo_Impl::parseStyleCommand`
+/// (`cfgutil.cxx:98-129`) reads it, both parts given, either first. ponytail: the style's name, not the UI name
+/// `getLabel4Style` (`:131-162`) asks the open document for; a built-in style's display name or a style the document
+/// lacks (LibreOffice then shows the command) would need the document.
+fn style_label(command: &str) -> Option<&str> {
+    let (a, b) = command.strip_prefix(".uno:StyleApply?")?.split_once('&')?;
+    let (mut style, mut family) = ("", "");
+    for arg in [a, b] {
+        if let Some(v) = arg.strip_prefix("Style:string=") {
+            style = v;
+        } else if let Some(v) = arg.strip_prefix("FamilyName:string=") {
+            family = v;
+        }
+    }
+    (!style.is_empty() && !family.is_empty()).then_some(style)
 }
 
 /// `s` with control and bidirectional-format characters as spaces (they would reach the picker).
@@ -1858,6 +1877,19 @@ mod tests {
             Some("Generic")
         );
         assert_eq!(plain("a\tb\u{202e}c\u{1b}"), "a b c ");
+        // An unlabelled style command: the style's name, either part first; else none.
+        let s = style_label;
+        assert_eq!(
+            s(".uno:StyleApply?Style:string=Code&FamilyName:string=CharacterStyles"),
+            Some("Code")
+        );
+        assert_eq!(
+            s(".uno:StyleApply?FamilyName:string=NumberingStyles&Style:string=List 1"),
+            Some("List 1")
+        );
+        assert_eq!(s(".uno:StyleApply?Style:string=Code"), None);
+        assert_eq!(s(".uno:StyleApply?Style:string=&FamilyName:string=X"), None);
+        assert_eq!(s(".uno:Bold"), None);
     }
 
     // --- where LibreOffice is ----------------------------------------------------------------------------------------
