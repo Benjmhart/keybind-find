@@ -5,6 +5,8 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-17
+
 ### Fixed
 
 Found by trying each terminal program on a lived-in public config (#116-#129):
@@ -178,7 +180,8 @@ Everything below is new.
 
 - `config.toml` rebinds keybind-find's own picker keys (run, text search, undo, key search, scope); its own keys are listed too.
 
-[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.0...staging
+[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.1...staging
+[1.5.1]: https://github.com/Benjmhart/keybind-find/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Benjmhart/keybind-find/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Benjmhart/keybind-find/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Benjmhart/keybind-find/compare/v1.2.0...v1.4.0
