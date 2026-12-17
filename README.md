@@ -905,7 +905,8 @@ the nearest, with a one-line note; with no `foot` on `PATH`, the newest) with yo
 reads it: the first of `$XDG_CONFIG_HOME/foot/foot.ini` (else `~/.config/foot/foot.ini`) and each `$XDG_CONFIG_DIRS`
 entry's `foot/foot.ini` (else `/etc/xdg/foot/foot.ini`), following `include=` (absolute or `~/`). `[key-bindings]`
 are listed under `foot`, `[search-bindings]` under `search`, `[url-bindings]` under `url`, and `[text-bindings]` under
-`text` as the text they send (`send \x1b[A`); `[mouse-bindings]` aren't read. A line of yours replaces every default
+`text` as the text they send (`send \x1b[A`). Search and URL mode bindings are tagged with their mode
+(`[foot_mode=search]`, `[foot_mode=url]`), since keybind-find can't tell which mode foot is in; `[mouse-bindings]` aren't read. A line of yours replaces every default
 key of that action, and `action=none` removes it; a `pipe-*` command or `regex-*` name is shown with the action. A key
 you give to an action while another still has it stays with the other, as in foot, which reports it as an error;
 keybind-find says so in one line too. Left out and counted in one line: a modifier other than `Control`, `Shift`,

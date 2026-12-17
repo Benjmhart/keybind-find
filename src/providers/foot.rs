@@ -3,7 +3,7 @@
 
 use super::pinned;
 use crate::context::run_for;
-use crate::sheet::{chord, Bind, Sheet, Source};
+use crate::sheet::{chord, Bind, Name, Sheet, Source, Values};
 use anyhow::Context as _;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -224,7 +224,7 @@ fn parse(defaults: &Pinned, root: Option<&Path>, home: Option<&Path>) -> (Sheet,
                 } else {
                     b.action.clone()
                 },
-                when: Default::default(),
+                when: mode(category),
                 run: Vec::new(),
             });
         }
@@ -238,6 +238,21 @@ fn parse(defaults: &Pinned, root: Option<&Path>, home: Option<&Path>) -> (Sheet,
         ));
     }
     (sheet, notes)
+}
+
+/// `[foot_mode=search]` or `[foot_mode=url]` for a search or URL mode binding, which foot reads only in that mode
+/// (foot.ini(5), doc/foot.ini.5.scd:1514-1517, 1651-1653 at 1.28.0); keybind-find can't tell which mode is on.
+/// Not `mode`, which the running nvim's mode is a fact for.
+fn mode(category: &str) -> BTreeMap<Name, Values> {
+    let mut when = BTreeMap::new();
+    if let ("search" | "url", Ok(scope), Ok(m)) = (
+        category,
+        "foot_mode".parse::<Name>(),
+        category.parse::<Name>(),
+    ) {
+        when.insert(scope, Values::from(m));
+    }
+    when
 }
 
 /// foot's own rule after reading the config (`resolve_key_binding_collisions`): a combo already bound to another
@@ -622,6 +637,22 @@ mod tests {
         );
         assert_eq!(keys(&s, "url", "toggle-url-visible"), ["t"]);
         assert!(rows(&s, "foot").contains(&("ctrl+plus", "Increases the font size by 0.5pt.")));
+    }
+
+    #[test]
+    fn search_and_url_rows_tagged_with_their_mode() {
+        let (s, _) = parse(&pinned(), None, None);
+        let tags = |category: &str| -> Vec<String> {
+            let mut t: Vec<String> = s.binds[category]
+                .iter()
+                .map(|b| crate::scope::tags(&b.when))
+                .collect();
+            t.dedup();
+            t
+        };
+        assert_eq!(tags("foot"), [""]);
+        assert_eq!(tags("search"), [" [foot_mode=search]"]);
+        assert_eq!(tags("url"), [" [foot_mode=url]"]);
     }
 
     #[test]
