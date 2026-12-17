@@ -86,7 +86,8 @@ fn from_files(
         lines.extend(
             file_lines(label, text, &mut notes)
                 .into_iter()
-                .filter(|l| !(replaced && first_word(l) == "set")),
+                .filter(|l| !(replaced && first_word(l) == "set"))
+                .map(|l| join_plus(&l)),
         );
     }
     // Keycodes (`bindcode`, or its old name `bind`) have no key name to show or send.
@@ -106,6 +107,34 @@ fn from_files(
         bail!("i3's config has no bindsym lines{why}");
     }
     Ok((sheet, notes))
+}
+
+/// `bindsym ctrl + F1 …` → `bindsym ctrl+F1 …`. i3 skips blanks before every token (`src/config_parser.c:184` at
+/// 4.25.1) and reads a key's modifiers and each `+` as tokens of their own (`parser-specs/config.spec:447-452`), so
+/// blanks around a `+` are allowed; sway's parser takes the keys as one word. Other lines are returned as they are.
+fn join_plus(line: &str) -> String {
+    if first_word(line) != "bindsym" {
+        return line.into();
+    }
+    // The word after `from`: (its start, its end).
+    let word = |from: usize| {
+        let s = line[from..].trim_start();
+        let at = line.len() - s.len();
+        (at, at + s.find(char::is_whitespace).unwrap_or(s.len()))
+    };
+    let (mut start, mut end) = word("bindsym".len());
+    while line[start..end].starts_with("--") {
+        (start, end) = word(end);
+    }
+    loop {
+        let (at, next) = word(end);
+        if at == next || !(line[..end].ends_with('+') || line[at..].starts_with('+')) {
+            break;
+        }
+        end = next;
+    }
+    let keys: String = line[start..end].split_whitespace().collect();
+    format!("{}{keys}{}", &line[..start], &line[end..])
 }
 
 fn first_word(line: &str) -> &str {
@@ -195,6 +224,19 @@ mod tests {
                 "b: a `}` with no block to close"
             ]
         );
+    }
+
+    #[test]
+    fn blanks_around_plus_in_a_key() {
+        let reply = serde_json::json!({"included_configs": [{"variable_replaced_contents": concat!(
+            "bindsym ctrl + F1 exec a\n",
+            "bindsym --release Mod4 +Shift+ q exec b\n",
+            "mode \"m\" {\nbindsym Mod1 + x exec c + d\n}\n",
+        )}]});
+        let (s, _) = from_reply(&reply.to_string()).unwrap();
+        assert_eq!(find(&s, "i3", "ctrl+F1").unwrap().desc, "exec a");
+        assert_eq!(find(&s, "i3", "super+shift+q").unwrap().desc, "exec b");
+        assert_eq!(find(&s, "m", "alt+x").unwrap().desc, "exec c + d");
     }
 
     #[test]
