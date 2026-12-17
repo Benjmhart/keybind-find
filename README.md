@@ -1169,7 +1169,9 @@ of each `sxhkd` you run, right after the window manager's keys. It reads the fil
 finds them: `-c FILE` from its command line, else `$XDG_CONFIG_HOME/sxhkd/sxhkdrc` or `~/.config/sxhkd/sxhkdrc` from
 sxhkd's own environment, then each extra config named after the options. Lines are read as sxhkd 0.6.3 reads them
 (`#` only at the start of a line, `\` continuing a line), and `{a,b}` and `{1-9}` sequences are expanded as sxhkd
-expands them, so `super + {_,shift + }{1-9,0}` lists twenty keys, each with its own command. A chain (`super + w ; a`)
+expands them, so `super + {_,shift + }{1-9,0}` lists twenty keys, each with its own command. One key with a sequence
+in its command only (`super + space` with `bspc node -t {floating,tiled}`) runs those commands in turn, one per press:
+it is listed once, its commands joined with ` / ` and marked `(alternates)`. A chain (`super + w ; a`)
 is a key sequence (`super+w a`). A comment right above a hotkey is its description (with the command when it
 expands to several keys); a comment block followed by a blank line is a section title, the category of the hotkeys
 under it (so is a commented-out hotkey followed by a blank line); with neither, the category is `bspc`'s subcommand
