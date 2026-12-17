@@ -476,4 +476,23 @@ elif [ "$PHASE" = hyprland ]; then
   # keybind-find's translation (modmask, key names, submap scopes, what it leaves out), not Hyprland's config parsing:
   # hyprland-foot's named key is that proof.
   o hyprland-oracle hyprland -- hyprctl binds
+  # A pick of Hyprland's own super+Return: refused while input:resolve_binds_by_sym is off (its default; Hyprland would
+  # read wtype's key as Escape), then, with it on, sent with wtype, and Hyprland opens the terminal it binds.
+  if wanted hyprland-send; then
+    hs_now="" hs_ok=""
+    KEYBIND_FIND_PICKER='grep -m1 e2e.terminal' timeout 30 "$KBF" >"$OUT/hyprland-send.out" 2>"$OUT/hyprland-send.err"
+    if grep -qF 'press super+Return yourself' "$OUT/hyprland-send.err"; then
+      hyprctl eval 'hl.config({ input = { resolve_binds_by_sym = true } })' >"$OUT/hyprland-send.eval" 2>&1
+      hs_before=$(focused)
+      KEYBIND_FIND_PICKER='grep -m1 e2e.terminal' timeout 30 "$KBF" >>"$OUT/hyprland-send.out" 2>>"$OUT/hyprland-send.err"
+      for _ in $(seq 50); do hs_now=$(focused); [ -n "$hs_now" ] && [ "$hs_now" != "$hs_before" ] && break; hs_now=""; sleep 0.1; done
+      [ -n "$hs_now" ] && hs_ok=1 && hyprctl dispatch 'hl.dsp.window.close()' >/dev/null 2>&1
+    fi
+    if [ -n "$hs_ok" ]; then
+      record hyprland-send "ok	super+Return refused by default, sent with resolve_binds_by_sym on (Hyprland opened foot)"
+    else
+      record hyprland-send "FAIL	$(tr '\n\t' '  ' < "$OUT/hyprland-send.err" | cut -c1-300) $(tr '\n' ' ' < "$OUT/hyprland-send.eval" 2>/dev/null)"
+      FAILED=1
+    fi
+  fi
 fi

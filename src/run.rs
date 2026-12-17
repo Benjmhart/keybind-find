@@ -281,6 +281,23 @@ fn send_with(
             e.bind.key
         );
     }
+    // Hyprland matches a bind against the keysym its own layout gives the keycode (src/keybinds/Manager.cpp:207-208 at
+    // v0.57.0) unless `input:resolve_binds_by_sym` is on (off by default, src/config/values/ConfigValues.cpp:362).
+    // wtype puts the chord's key on keycode 1, Escape in a real layout, so Hyprland would run mods+Escape's bind.
+    if !dry_run
+        && wayland
+        && session == Some("hyprland")
+        && e.provider == "hyprland"
+        && !binds_by_sym(crate::context::run(
+            "hyprctl",
+            &["-j", "getoption", "input:resolve_binds_by_sym"],
+        ))
+    {
+        bail!(
+            "can't send Hyprland's own keys with wtype unless input:resolve_binds_by_sym is on (Hyprland would read another key): press {} yourself",
+            e.bind.key
+        );
+    }
     check(e, wayland, portal)?;
     if portal {
         // An espanso trigger is typed, not pressed. A portal failure still names the keys.
@@ -307,6 +324,16 @@ fn send_with(
     let (program, focus) = cmds.split_last().expect("a run entry has its program");
     run(focus)?;
     spawn(program)
+}
+
+/// Whether `hyprctl -j getoption input:resolve_binds_by_sym` says it is on: `"bool": true` from 0.56 (src/ipc/s1/
+/// Commands.cpp:1774 at v0.57.0), `"int": 1` before. No answer is off.
+fn binds_by_sym(reply: anyhow::Result<String>) -> bool {
+    let v: serde_json::Value = reply
+        .ok()
+        .and_then(|r| serde_json::from_str(&r).ok())
+        .unwrap_or_default();
+    v["bool"] == true || v["int"].as_i64().is_some_and(|i| i != 0)
 }
 
 /// Starts `argv` detached from our stdio and doesn't wait for it.
@@ -1029,6 +1056,21 @@ mod tests {
             .unwrap();
             assert_eq!(*ran.borrow(), 1, "{session:?}");
         }
+    }
+
+    #[test]
+    fn hyprland_binds_by_sym() {
+        let on = |r: &str| binds_by_sym(Ok(r.to_string()));
+        assert!(on(
+            r#"{"option": "input:resolve_binds_by_sym", "bool": true, "set": true }"#
+        ));
+        assert!(on(r#"{"option": "input:resolve_binds_by_sym", "int": 1, "set": true}"#));
+        assert!(!on(
+            r#"{"option": "input:resolve_binds_by_sym", "bool": false, "set": false }"#
+        ));
+        assert!(!on(r#"{"option": "input:resolve_binds_by_sym", "int": 0, "set": false}"#));
+        assert!(!on("no such option"));
+        assert!(!binds_by_sym(Err(anyhow::anyhow!("hyprctl: not found"))));
     }
 
     #[test]

@@ -715,7 +715,7 @@ hypr_wanted=""
 { wanted hyprland-phase || [[ " ${CASES:-} " == *" hyprland"* ]]; } && hypr_wanted=1
 # Its cases (cases, PHASE=hyprland), named in a run where the phase can't run them: the phase's row says why, not "no
 # such case".
-[ -n "$hypr_wanted" ] && SEEN+="hyprland-foot hyprland-oracle "
+[ -n "$hypr_wanted" ] && SEEN+="hyprland-foot hyprland-oracle hyprland-send "
 render=$(ls /dev/dri/renderD* 2>/dev/null | head -1)
 if [ -n "$hypr_wanted" ] && ! command -v Hyprland >/dev/null; then
   record hyprland-phase "FAIL	Hyprland is not installed"

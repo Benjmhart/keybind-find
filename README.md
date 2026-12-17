@@ -16,7 +16,7 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 |---|---|---|
 | xmonad | your keymap, with each binding's name, and xmonad's stock keys | a few lines in `xmonad.hs`, incl. `ewmh`: [docs/xmonad.md](docs/xmonad.md) |
 | sway | your `bindsym` lines (following `include` and `set $var`), and the focused window from sway's tree | none |
-| Hyprland | its binds from the running compositor (`hyprctl -j binds`), with each bind's description, and the focused window from `hyprctl`; checked in the e2e image (headless, 0.57.0), not yet on a real desktop | none ([below](#hyprland)) |
+| Hyprland | its binds from the running compositor (`hyprctl -j binds`), with each bind's description, and the focused window from `hyprctl`; checked in the e2e image (headless, 0.57.0), not yet on a real desktop | none; to send Hyprland's own binds, `input:resolve_binds_by_sym` on ([below](#hyprland)) |
 | KDE Plasma | its global shortcuts (`kglobalshortcutsrc`) and the launch shortcuts of `.desktop` files, and the focused window (on Wayland from `kdotool`) | on Wayland, `kdotool`; picks there are sent through the desktop's portal, after one approval ([below](#kde-plasma)) |
 | i3 | the bindings of the config i3 has loaded (`i3-msg -t get_config`; from 4.20, includes followed and variables replaced by i3) | none ([below](#i3)) |
 | Xfce | xfwm4's window shortcuts and your application shortcuts, from `xfconf-query` (X11) | `xfconf-query` ([below](#xfce)) |
@@ -727,6 +727,12 @@ out, counted in one line. Caps Lock and Num Lock in a bind's modifiers are ignor
 focused window comes from `hyprctl -j activewindow`, never from X, so a native Wayland window is never mistaken for the
 last XWayland one; if `hyprctl` fails, that is a line for the window and one for the binds, and the list goes
 on without them.
+
+Picking one of Hyprland's own binds sends its keys with wtype only when `input:resolve_binds_by_sym` is on
+(`hl.config({ input = { resolve_binds_by_sym = true } })`; `input:resolve_binds_by_sym = true` before 0.56). By default
+Hyprland matches binds against the key its own layout gives a keycode, not the key wtype sends, so a different bind
+(mods+Escape) would run: keybind-find refuses the pick instead and says which keys to press. An app's keys are sent
+either way.
 
 The e2e test runs Hyprland 0.57.0 headless (nested in a headless labwc, on the host's GPU render node: Hyprland has no
 software renderer, so the phase is skipped on a host with none) and checks a key of its test config, the focused
