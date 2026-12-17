@@ -10,6 +10,7 @@ All notable changes to keybind-find are listed here. The format follows
 Found by trying each desktop and GUI program on a lived-in public config (#103-#115, #130-#135):
 
 - Hyprland: a pick of one of Hyprland's own binds is refused, naming the keys to press, unless `input:resolve_binds_by_sym` is on; with it off Hyprland matched the sent key as Escape and ran another bind (#161).
+- Hyprland: a pick of an app's key is refused the same way when, with `input:resolve_binds_by_sym` off, Hyprland has a bind on that key's modifiers + Escape, which would run instead of the app's key.
 - i3: blanks around `+` in a `bindsym` key are read as i3 reads them (`ctrl + F1` is ctrl+F1), not as a bind of `ctrl` alone (#159).
 - i3: a modifier followed by a blank with no `+` (`bindsym Mod4 q`) is read as i3 reads it, as Mod4+q.
 - sxhkd: a hotkey that cycles through commands (`{floating,tiled}`) is listed once, its commands joined and marked "(alternates)"; a sequence item's leading blank is trimmed (#165).
