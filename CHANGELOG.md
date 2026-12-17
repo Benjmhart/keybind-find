@@ -5,14 +5,16 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-17
+
 ### Fixed
 
 Found by trying each desktop and GUI program on a lived-in public config (#103-#115, #130-#135):
 
 - Hyprland: a pick of one of Hyprland's own binds is refused, naming the keys to press, unless `input:resolve_binds_by_sym` is on; with it off Hyprland matched the sent key as Escape and ran another bind (#161).
-- Hyprland: a pick of an app's key is refused the same way when, with `input:resolve_binds_by_sym` off, Hyprland has a bind on that key's modifiers + Escape, which would run instead of the app's key.
+- Hyprland: a pick of an app's key is refused the same way when, with `input:resolve_binds_by_sym` off, Hyprland has a bind on that key's modifiers + Escape, which would run instead of the app's key (#171).
 - i3: blanks around `+` in a `bindsym` key are read as i3 reads them (`ctrl + F1` is ctrl+F1), not as a bind of `ctrl` alone (#159).
-- i3: a modifier followed by a blank with no `+` (`bindsym Mod4 q`) is read as i3 reads it, as Mod4+q.
+- i3: a modifier followed by a blank with no `+` (`bindsym Mod4 q`) is read as i3 reads it, as Mod4+q (#170).
 - sxhkd: a hotkey that cycles through commands (`{floating,tiled}`) is listed once, its commands joined and marked "(alternates)"; a sequence item's leading blank is trimmed (#165).
 - GNOME (and every GTK accelerator reader): a key named without its `XF86` prefix (`<Super>AudioStop`) gets it, as mutter and GTK do, so a pick sends the right key (#166).
 - foot: the search and URL mode bindings are tagged with their mode (`[foot_mode=search]`, `[foot_mode=url]`), not listed as normal-mode keys (#160).
@@ -195,7 +197,8 @@ Everything below is new.
 
 - `config.toml` rebinds keybind-find's own picker keys (run, text search, undo, key search, scope); its own keys are listed too.
 
-[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.1...staging
+[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.2...staging
+[1.5.2]: https://github.com/Benjmhart/keybind-find/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Benjmhart/keybind-find/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Benjmhart/keybind-find/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Benjmhart/keybind-find/compare/v1.4.0...v1.4.1
