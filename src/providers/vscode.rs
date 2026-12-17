@@ -679,13 +679,18 @@ fn build(name: &str, entries: &[Entry]) -> (Sheet, usize, usize) {
             Some(args) => format!("{} {args}", rule.command),
             None => rule.command.clone(),
         };
-        sheet.binds.entry(category).or_default().push(Bind {
+        let bind = Bind {
             key,
             desc,
             action: rule.command.clone(),
             when,
             run: Vec::new(),
-        });
+        };
+        // `when`s that differ only in what scopes can't hold give the same bind: listed once.
+        let binds = sheet.binds.entry(category).or_default();
+        if !binds.contains(&bind) {
+            binds.push(bind);
+        }
     }
     (sheet, keys_left, whens_left)
 }
@@ -1102,10 +1107,19 @@ mod tests {
         assert_eq!(keys_left, 10);
         assert_eq!(whens_left, 0, "every default `when` parses");
         // Binds VS Code never runs on Linux aren't listed (nor counted): 40 `"when": "false"`, and 8 whose `when`
-        // needs another platform (`isWeb`, `isWindows`, `isMacNative`).
+        // needs another platform (`isWeb`, `isWindows`, `isMacNative`). One pair is the same bind once its `when` is
+        // reduced to scopes (`ctrl+Up interactive.history.focus`), listed once.
         assert_eq!(
             s.binds.values().map(Vec::len).sum::<usize>(),
-            1202 - 10 - 40 - 8
+            1202 - 10 - 40 - 8 - 1
+        );
+        assert_eq!(
+            s.binds
+                .values()
+                .flatten()
+                .filter(|b| b.key == "ctrl+Up" && b.action == "interactive.history.focus")
+                .count(),
+            1
         );
         assert!(keys(&s, "workbench.action.files.openFileFolder").is_empty());
         assert_eq!(keys(&s, "editor.action.revealDefinition"), ["F12"]);
