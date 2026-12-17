@@ -573,6 +573,8 @@ def qutebrowser_report(text):
 GIMP_MODS = {"primary": "ctrl", "control": "ctrl", "shift": "shift", "alt": "alt", "super": "super", "hyper": "hyper",
              "meta": "meta"}
 GIMP_XF86 = {"Cut", "Copy", "Paste", "ZoomIn", "ZoomOut", "Back", "Forward"}
+# GDK's name for a keysym with aliases, as keybind-find names it (keysymdef.h's first).
+GIMP_ALIASES = {"Page_Up": "Prior", "Page_Down": "Next", "KP_Page_Up": "KP_Prior", "KP_Page_Down": "KP_Next"}
 
 
 def gimp_key(accel):
@@ -582,7 +584,7 @@ def gimp_key(accel):
         return None
     mods = [GIMP_MODS.get(x.lower(), "!" + x) for x in re.findall(r"<([^>]+)>", m.group(1))]
     name = m.group(2)
-    sym = name.lower() if len(name) == 1 else "XF86" + name if name in GIMP_XF86 else name
+    sym = name.lower() if len(name) == 1 else "XF86" + name if name in GIMP_XF86 else GIMP_ALIASES.get(name, name)
     ordered = [x for x in MOD_ORDER if x in mods] + [x for x in dict.fromkeys(mods) if x not in MOD_ORDER]
     return "+".join(ordered + [sym])
 
@@ -1155,6 +1157,7 @@ def self_test():
     assert gimp_report('(action "a\\"b" "<Primary>")\n(action "c" "<Primary>x\\\\")\n') == {
         '!line:(action "a\\"b" "<Primary>")', "ctrl+x\\\t=> c"}
     assert gimp_key("<Primary>Z") == "ctrl+z" and gimp_key("slash") == "slash" and gimp_key("<Release>q") == "!Release+q"
+    assert gimp_key("<Primary>Page_Down") == "ctrl+Next"
     assert dump_keys({"binds": {"Edit": [{"key": "ctrl+z", "desc": "Undo", "action": "edit-undo"}]}}, "action") == {
         "ctrl+z\t=> edit-undo"}
     for p, *_ in KNOWN["gimp"]:
