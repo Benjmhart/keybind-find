@@ -722,6 +722,18 @@ mod tests {
         d
     }
 
+    /// `git` with every `GIT_*` of this process removed, so `git init` and friends target the path given and not a
+    /// caller's `GIT_DIR` / `GIT_WORK_TREE` / index.
+    fn git() -> Command {
+        let mut cmd = Command::new("git");
+        for (k, _) in std::env::vars_os() {
+            if k.as_encoded_bytes().starts_with(b"GIT_") {
+                cmd.env_remove(k);
+            }
+        }
+        cmd
+    }
+
     /// The sheet with `texts` as the user's files, in order; also the notes and the left-out count.
     fn with_files(name: &str, texts: &[&str]) -> (Sheet, Vec<String>, usize) {
         let dir = tmp(name);
@@ -1284,7 +1296,7 @@ mod tests {
     #[test]
     fn a_real_repo() {
         let repo = tmp("repo");
-        let ok = Command::new("git")
+        let ok = git()
             .args(["init", "-q"])
             .arg(&repo)
             .env("LC_ALL", "C")
@@ -1325,7 +1337,7 @@ mod tests {
         assert_eq!(fields["universal.quit"], ["Z", "<ctrl+c>"]);
         // A bare repo: none.
         let bare = tmp("bare");
-        let ok = Command::new("git")
+        let ok = git()
             .args(["init", "-q", "--bare"])
             .arg(&bare)
             .status()
@@ -1678,7 +1690,7 @@ mod tests {
         assert_eq!(keys(&s, "Global keybindings", "Quit"), ["q", "ctrl+c"]);
         // The repo's files after the global ones, from lazygit's cwd.
         let repo = tmp("repo-sheet");
-        let ok = Command::new("git").args(["init", "-q"]).arg(&repo).status();
+        let ok = git().args(["init", "-q"]).arg(&repo).status();
         if !ok.is_ok_and(|s| s.success()) {
             eprintln!("skipping the repo part: git is not installed");
             return;
