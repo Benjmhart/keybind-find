@@ -271,18 +271,18 @@ fn the_most_used_binding_comes_first() {
 
 #[test]
 fn an_unwritable_log_is_one_stderr_line() {
-    use std::os::unix::fs::PermissionsExt;
     let cache = cache_with_keymap("usage-ro");
     let state = cache.join("state");
     std::fs::create_dir_all(&state).unwrap();
-    std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // A file where `$XDG_STATE_HOME/keybind-find/` must be created: `create_dir_all` fails even as root
+    // (chmod on the parent does not — root can still write a mode-0555 directory).
+    std::fs::write(state.join("keybind-find"), "").unwrap();
     let out = run_with_path(
         &cache,
         &format!("{} -1", tool("head")),
         &[],
         &fake_xdotool("usage-ro-path"),
     );
-    std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(out.status.success());
     let stderr = text(&out.stderr);
     let lines: Vec<_> = stderr
