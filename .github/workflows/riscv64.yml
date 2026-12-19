@@ -30,5 +30,6 @@ jobs:
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$v"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: uname -m && rustc --version && nvim --version | head -1 && mpv --version | head -1
-      - run: cargo build --locked
-      - run: cargo test --locked
+      # Release, as a riscv64 package ships: a debug build on the board misses kdl_v1's 500 ms parse budget (553 ms in
+      # the first run), which is about the board's speed, not riscv64.
+      - run: cargo test --locked --release
