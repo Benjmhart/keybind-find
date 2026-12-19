@@ -24,12 +24,12 @@ jobs:
       - run: |
           o="-o Acquire::Retries=3 -o DPkg::Lock::Timeout=60"
           sudo apt-get $o update
-          sudo apt-get $o install -y -q --no-install-recommends curl ca-certificates build-essential neovim mpv
+          sudo apt-get $o install -y -q --no-install-recommends curl ca-certificates build-essential neovim mpv nodejs
       - run: |
           v=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)
-          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$v"
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$v" -c rustfmt,clippy
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - run: uname -m && rustc --version && nvim --version | head -1 && mpv --version | head -1
+      - run: uname -m && rustc --version && nvim --version | head -1 && mpv --version | head -1 && node --version
       # Release, as a riscv64 package ships: a debug build on the board misses kdl_v1's 500 ms parse budget (553 ms in
       # the first run), which is about the board's speed, not riscv64.
       - run: cargo test --locked --release
