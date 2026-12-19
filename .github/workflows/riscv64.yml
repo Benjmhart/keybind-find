@@ -1,0 +1,34 @@
+# riscv64 build and test on a real board (RISE RISC-V Runners, ci.riseproject.dev; Ben 2026-12-19). Not part of the
+# gate: it backs the riscv64 builds a Phosh port would ship. mise pins no riscv64 neovim, so the tools here are rustup's
+# toolchain at mise.toml's version and Ubuntu's neovim and mpv (versions printed).
+name: riscv64
+
+on:
+  pull_request:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-riscv
+    # A board builds far slower than a hosted runner.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          o="-o Acquire::Retries=3 -o DPkg::Lock::Timeout=60"
+          sudo apt-get $o update
+          sudo apt-get $o install -y -q --no-install-recommends curl ca-certificates build-essential neovim mpv
+      - run: |
+          v=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$v"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: uname -m && rustc --version && nvim --version | head -1 && mpv --version | head -1
+      - run: cargo build --locked
+      - run: cargo test --locked
