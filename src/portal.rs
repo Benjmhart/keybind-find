@@ -208,6 +208,7 @@ pub struct Session {
 }
 
 impl Session {
+    /// Closes the portal session on the desktop.
     pub fn close(self) -> anyhow::Result<()> {
         zbus::block_on(self.close_async())
     }
@@ -1262,6 +1263,21 @@ mod tests {
                 Err(format!(
                     "portal Start: the desktop granted no keyboard control ({shown})"
                 ))
+            );
+        }
+    }
+
+    #[test]
+    fn send_refuses_a_bad_key_before_opening_the_portal() {
+        for (key, want) in [
+            ("ctrl", "is a modifier alone"),
+            ("bogus+a", "no modifier \"bogus\""),
+            ("super+NoSuchKeysym", "no keysym \"NoSuchKeysym\""),
+        ] {
+            let e = send(&entry("xmonad", key)).unwrap_err().to_string();
+            assert!(
+                e.contains("refusing to send") && e.contains(want),
+                "{key}: {e}"
             );
         }
     }

@@ -346,8 +346,28 @@ mod tests {
         }
     }
 
+    const CHILD: &str = "KEYBIND_FIND_TEST_CHILD";
+
+    fn assert_child_ok(out: std::process::Output) {
+        assert!(
+            out.status.success(),
+            "child failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
     #[test]
     fn slow_texts_time_out() {
+        let test = "providers::kdl_v1::tests::slow_texts_time_out";
+        if std::env::var(CHILD).as_deref() != Ok(test) {
+            // A parse that times out is left running on its thread, burning a core until the process exits; run
+            // these in a child of their own so the rest of the test binary isn't starved of CPU.
+            let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+            cmd.args(["--exact", test, "--nocapture"]).env(CHILD, test);
+            assert_child_ok(cmd.output().unwrap());
+            return;
+        }
         // kdl 4's parser backtracks exponentially on these (each doubles or triples per `n`): one error at the
         // timeout, the parse left running.
         let n = 24;

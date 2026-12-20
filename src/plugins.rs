@@ -2458,4 +2458,68 @@ mod tests {
         let (out, ok) = out.unwrap();
         assert!(ok, "{out}");
     }
+
+    const CHILD: &str = "KEYBIND_FIND_TEST_CHILD";
+
+    fn assert_child_ok(out: std::process::Output) {
+        assert!(
+            out.status.success(),
+            "child failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn env_wrappers_list_and_add_a_plugin() {
+        let test = "providers::plugins::tests::env_wrappers_list_and_add_a_plugin";
+        if std::env::var(CHILD).as_deref() == Ok(test) {
+            let listed = list().unwrap();
+            assert!(listed.starts_with("vifm\tnot in the config\t"), "{listed}");
+            assert!(listed.contains("vifm's keymap"), "{listed}");
+            assert!(listed.contains("match: program vifm"), "{listed}");
+            let added = add_to_config("VIFM").unwrap();
+            assert!(added.starts_with("added to "), "{added}");
+            assert!(added.contains("[[plugin]]\nname = \"vifm\""), "{added}");
+            let listed = list().unwrap();
+            assert!(
+                listed.starts_with("vifm\tenabled as \"vifm\"\t"),
+                "{listed}"
+            );
+            // A second add is refused, ignoring case as the config does.
+            let e = add_to_config("vifm").unwrap_err().to_string();
+            assert!(e.contains("already has a [[plugin]] named \"vifm\""), "{e}");
+            let plugins = crate::config::plugins();
+            assert_eq!(plugins.len(), 1);
+            assert_eq!(plugins[0].name, "vifm");
+            assert!(plugins[0].program.ends_with("/bin/keybind-find-vifm"));
+            assert_eq!(
+                plugins[0].matches.as_ref().unwrap().program,
+                Some(vec!["vifm".to_string()])
+            );
+            return;
+        }
+        let d = scratch("env-wrappers");
+        let (bin, home, config, cache) = (
+            d.join("bin"),
+            d.join("home"),
+            d.join("config"),
+            d.join("cache"),
+        );
+        for sub in [&bin, &home, &config, &cache] {
+            std::fs::create_dir_all(sub).unwrap();
+        }
+        plugin_script(&bin.join("keybind-find-vifm"), VIFM);
+        let path = std::env::join_paths([&bin, Path::new("/usr/bin"), Path::new("/bin")]).unwrap();
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", test, "--nocapture"])
+            .env(CHILD, test)
+            .env("PATH", path)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", &config)
+            .env("XDG_CACHE_HOME", &cache)
+            .env_remove("XDG_STATE_HOME");
+        assert_child_ok(cmd.output().unwrap());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

@@ -12,6 +12,8 @@ use toml::{Table, Value};
 
 type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
+/// The user's `[[keyboard.bindings]]` merged over alacritty 0.17.0's defaults, read from the environment's config
+/// paths.
 pub fn sheet(_ctx: &Context) -> anyhow::Result<Sheet> {
     sheet_from(&|name: &str| std::env::var(name).ok().filter(|v| !v.is_empty()))
 }
@@ -1323,5 +1325,55 @@ action = "ExpandSelection"
             PathBuf::from("/h/.config/alacritty/alacritty.toml")
         );
         assert_eq!(paths[1], PathBuf::from("/etc/xdg/alacritty/alacritty.toml"));
+    }
+
+    const CHILD: &str = "KEYBIND_FIND_TEST_CHILD";
+
+    fn assert_child_ok(out: std::process::Output) {
+        assert!(
+            out.status.success(),
+            "child failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn sheet_reads_the_environment_config() {
+        let test = "providers::alacritty::tests::sheet_reads_the_environment_config";
+        if std::env::var(CHILD).as_deref() == Ok(test) {
+            let ctx = Context {
+                window_id: None,
+                class: None,
+                instance: None,
+                title: None,
+                providers: vec![],
+            };
+            let sheet = sheet(&ctx).unwrap();
+            assert_eq!(sheet.provider, "alacritty");
+            assert_eq!(
+                desc(&sheet, "alacritty", "ctrl+alt+n"),
+                Some("SpawnNewInstance")
+            );
+            return;
+        }
+        let dir = crate::test_tmp().join(format!("kbf-alacritty-env-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (cfg, home) = (dir.join("config"), dir.join("home"));
+        std::fs::create_dir_all(cfg.join("alacritty")).unwrap();
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(
+            cfg.join("alacritty/alacritty.toml"),
+            "[[keyboard.bindings]]\nkey = \"N\"\nmods = \"Control|Alt\"\naction = \"SpawnNewInstance\"\n",
+        )
+        .unwrap();
+        let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", test, "--nocapture"])
+            .env(CHILD, test)
+            .env("XDG_CONFIG_HOME", &cfg)
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_DIRS");
+        assert_child_ok(cmd.output().unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -10,8 +10,11 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Usage counts keyed by `(provider, key)`.
 pub type Counts = HashMap<(String, String), usize>;
 
+/// The usage log path: `$XDG_STATE_HOME/keybind-find/usage.tsv`, or under `$HOME/.local/state` when it is unset or
+/// relative; `None` without either.
 pub fn path() -> Option<PathBuf> {
     path_from(std::env::var_os("XDG_STATE_HOME"), std::env::var_os("HOME"))
 }
@@ -432,5 +435,114 @@ mod tests {
         assert_eq!(line(&entry("x", "a\nb"), 7), None);
         assert_eq!(line(&entry("x", "a\rb"), 7), None);
         assert_eq!(line(&entry("x", ""), 7), None);
+    }
+
+    const CHILD: &str = "KEYBIND_FIND_TEST_CHILD";
+
+    fn assert_child_ok(out: std::process::Output) {
+        assert!(
+            out.status.success(),
+            "child failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    /// Re-runs `test` in a child process with only the state-directory variables set, so parallel tests don't share
+    /// the process environment.
+    fn state_child(
+        test: &str,
+        xdg_state_home: Option<&std::ffi::OsStr>,
+        home: Option<&std::ffi::OsStr>,
+    ) -> std::process::Output {
+        let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", test, "--nocapture"])
+            .env(CHILD, test)
+            .env_remove("XDG_STATE_HOME")
+            .env_remove("HOME");
+        if let Some(v) = xdg_state_home {
+            cmd.env("XDG_STATE_HOME", v);
+        }
+        if let Some(v) = home {
+            cmd.env("HOME", v);
+        }
+        cmd.output().unwrap()
+    }
+
+    #[test]
+    fn state_dir_from_uses_absolute_xdg_state_home_or_home() {
+        let dir = |xdg: Option<&str>, home: Option<&str>| {
+            state_dir_from(xdg.map(Into::into), home.map(Into::into))
+                .map(|p| p.display().to_string())
+        };
+        let under_home = Some("/h/.local/state/keybind-find");
+        assert_eq!(
+            dir(Some("/s"), Some("/h")).as_deref(),
+            Some("/s/keybind-find")
+        );
+        assert_eq!(dir(None, Some("/h")).as_deref(), under_home);
+        assert_eq!(dir(Some("rel"), Some("/h")).as_deref(), under_home);
+        assert_eq!(dir(Some(""), Some("/h")).as_deref(), under_home);
+        assert_eq!(dir(None, None), None);
+        assert_eq!(dir(None, Some("")), None);
+    }
+
+    #[test]
+    fn record_and_load_use_the_state_directory() {
+        let test = "usage::tests::record_and_load_use_the_state_directory";
+        if std::env::var(CHILD).as_deref() == Ok(test) {
+            use std::os::unix::fs::PermissionsExt as _;
+            let state = PathBuf::from(std::env::var_os("XDG_STATE_HOME").unwrap());
+            let log = state.join("keybind-find/usage.tsv");
+            assert_eq!(path(), Some(log.clone()));
+            // A missing log is no counts.
+            assert!(load().is_empty());
+            record(&entry("xmonad", "super+a")).unwrap();
+            record(&entry("xmonad", "super+a")).unwrap();
+            let mode = std::fs::metadata(&log).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+            // A `run` entry is logged by its argv; a key that couldn't be logged is skipped.
+            let mut run = entry("espanso", "");
+            run.bind.run = vec!["date".into()];
+            record(&run).unwrap();
+            record(&entry("xmonad", "bad\tkey")).unwrap();
+            let text = std::fs::read_to_string(&log).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            assert_eq!(lines.len(), 3, "{text:?}");
+            for line in &lines[..2] {
+                let fields: Vec<&str> = line.split('\t').collect();
+                assert!(
+                    fields.len() == 3 && fields[0].parse::<u64>().is_ok(),
+                    "{line:?}"
+                );
+                assert_eq!(&fields[1..], ["xmonad", "super+a"]);
+            }
+            assert!(lines[2].ends_with("\tespanso\tdate"), "{text:?}");
+            let c = load();
+            assert_eq!(c[&("xmonad".into(), "super+a".into())], 2);
+            assert_eq!(c[&("espanso".into(), "date".into())], 1);
+            return;
+        }
+        let dir = crate::test_tmp().join(format!("kbf-usage-record-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let out = state_child(test, Some(dir.as_os_str()), None);
+        assert_child_ok(out);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn record_without_a_state_directory_reports_it() {
+        let test = "usage::tests::record_without_a_state_directory_reports_it";
+        if std::env::var(CHILD).as_deref() == Ok(test) {
+            assert_eq!(path(), None);
+            assert!(load().is_empty());
+            let e = record(&entry("xmonad", "super+a")).unwrap_err().to_string();
+            assert!(e.contains("no state directory"), "{e}");
+            // An entry whose line can't be logged succeeds without needing a path.
+            assert!(record(&entry("xmonad", "bad\tkey")).is_ok());
+            return;
+        }
+        let out = state_child(test, None, None);
+        assert_child_ok(out);
     }
 }
