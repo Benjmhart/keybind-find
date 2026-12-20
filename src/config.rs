@@ -14,10 +14,15 @@ use std::path::PathBuf;
 /// text search's (fzf `--bind` keys, see `fzf_key`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Keys {
+    /// Chords that run the selected entry.
     pub run: Vec<String>,
+    /// Chords that end key search.
     pub text_search: Vec<String>,
+    /// Chords that take back the last key in key search.
     pub undo: Vec<String>,
+    /// fzf bindings that start key search.
     pub key_search: Vec<String>,
+    /// fzf bindings that start searching the entry's scope.
     pub scope: Vec<String>,
 }
 
@@ -59,10 +64,14 @@ pub struct Picker {
     pub terminal: Option<Vec<String>>,
 }
 
+/// The picker named by `[picker] kind`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PickerKind {
+    /// fzf in a terminal window.
     Fzf,
+    /// A dmenu-style command listing entries.
     Dmenu,
+    /// A JSON frontend command.
     Json,
 }
 
@@ -90,8 +99,11 @@ pub struct Plugin {
 /// `[plugin.match]`: each key given must match, ignoring case. `window_title` is a substring of the title.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Match {
+    /// Window class names, matched whole.
     pub class: Option<Vec<String>>,
+    /// Window program names, matched whole.
     pub program: Option<Vec<String>>,
+    /// Substrings of the window title.
     pub window_title: Option<Vec<String>>,
 }
 
@@ -1256,5 +1268,77 @@ program = "x"
                 && note.ends_with("using the default picker"),
             "{note}"
         );
+    }
+
+    const CHILD: &str = "KEYBIND_FIND_TEST_CHILD";
+
+    fn assert_child_ok(out: std::process::Output) {
+        assert!(
+            out.status.success(),
+            "child failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn env_wrappers_read_the_config_directory() {
+        let test = "config::tests::env_wrappers_read_the_config_directory";
+        if std::env::var(CHILD).as_deref() == Ok(test) {
+            let (keys, note) = load(Some(&|_| true));
+            assert_eq!(note, None);
+            assert_eq!(keys.text_search, ["F1"]);
+            assert_eq!(keys.undo, ["ctrl+u"]);
+            let (picker, note) = picker();
+            assert_eq!(note, None);
+            assert_eq!(picker.kind, Some(PickerKind::Dmenu));
+            assert_eq!(
+                picker.command,
+                Some(["my-dmenu", "-p", "pick"].map(str::to_string).to_vec())
+            );
+            assert_eq!(picker.terminal, None);
+            let plugins = plugins();
+            assert_eq!(plugins.len(), 1);
+            assert_eq!(plugins[0].name, "demo");
+            assert_eq!(plugins[0].program, "demo-program");
+            assert_eq!(plugins[0].inputs, ["~/demo.conf"]);
+            assert_eq!(
+                plugins[0].matches.as_ref().unwrap().class,
+                Some(vec!["Demo".to_string()])
+            );
+            return;
+        }
+        let dir = crate::test_tmp().join(format!("kbf-config-env-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cfg = dir.join("keybind-find");
+        std::fs::create_dir_all(&cfg).unwrap();
+        std::fs::write(
+            cfg.join("config.toml"),
+            r#"
+[keys]
+text_search = "F1"
+undo = "ctrl+u"
+
+[picker]
+kind = "dmenu"
+command = ["my-dmenu", "-p", "pick"]
+
+[[plugin]]
+name = "demo"
+program = "demo-program"
+inputs = ["~/demo.conf"]
+[plugin.match]
+class = "Demo"
+"#,
+        )
+        .unwrap();
+        let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", test, "--nocapture"])
+            .env(CHILD, test)
+            .env("XDG_CONFIG_HOME", &dir)
+            .env_remove("HOME");
+        let out = cmd.output().unwrap();
+        assert_child_ok(out);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

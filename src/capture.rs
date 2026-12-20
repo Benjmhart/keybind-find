@@ -68,8 +68,11 @@ pub enum End {
 
 /// The chords that end a session or take back a key, in the crate's notation (as `chord_for` reports them).
 pub struct Ends<'a> {
+    /// Chords that end key search and keep the typed keys as a search.
     pub text_search: &'a [String],
+    /// Chords that end key search and run the selected entry.
     pub run: &'a [String],
+    /// Chords that take back the last key in key search.
     pub undo: &'a [String],
 }
 
@@ -582,5 +585,150 @@ mod tests {
         assert_eq!(wayland.to_string(), "key capture needs X11");
         let none = check_display(os(""), None).unwrap_err();
         assert!(none.to_string().contains("DISPLAY"), "{none}");
+    }
+
+    const CHILD: &str = "KEYBIND_FIND_TEST_CHILD";
+
+    fn assert_child_ok(out: std::process::Output) {
+        assert!(
+            out.status.success(),
+            "child failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    /// Writes an executable shell script through `sh`, not a write handle this process holds while other tests
+    /// fork (which would make running it fail with ETXTBSY).
+    fn write_script(path: &std::path::Path, body: &str) {
+        use std::io::Write as _;
+        let mut sh = std::process::Command::new("sh")
+            .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+            .arg(path)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        sh.stdin
+            .take()
+            .unwrap()
+            .write_all(format!("#!/bin/sh\n{body}\n").as_bytes())
+            .unwrap();
+        assert!(sh.wait().unwrap().success());
+    }
+
+    #[test]
+    fn layout_and_shifted_keysyms_use_xmodmap() {
+        let test = "capture::tests::layout_and_shifted_keysyms_use_xmodmap";
+        if std::env::var(CHILD).as_deref() == Ok(test) {
+            let bin = std::path::PathBuf::from(std::env::var_os("PATH").unwrap());
+            let names = layout_keysyms().unwrap();
+            assert_eq!(names.len(), 3, "{names:?}");
+            for name in ["Escape", "a", "slash"] {
+                assert!(names.contains(name), "{name}: {names:?}");
+            }
+            let shifted = shifted_keysyms().unwrap();
+            assert_eq!(shifted.get("question").map(String::as_str), Some("slash"));
+            assert_eq!(shifted.get("A").map(String::as_str), Some("a"));
+            // A failing xmodmap is reported with its status and stderr.
+            std::fs::write(bin.join("xmodmap.fail"), "").unwrap();
+            for e in [
+                layout_keysyms().unwrap_err().to_string(),
+                shifted_keysyms().unwrap_err().to_string(),
+            ] {
+                assert!(
+                    e.contains("xmodmap -pke failed") && e.contains("boom"),
+                    "{e}"
+                );
+            }
+            return;
+        }
+        let dir = crate::test_tmp().join(format!("kbf-capture-xmodmap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let bin = dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        write_script(
+            &bin.join("xmodmap"),
+            "if [ -f \"$0.fail\" ]; then echo boom >&2; exit 2; fi\n\
+             printf 'keycode   9 = Escape NoSymbol Escape\\n\\
+                     keycode  38 = a A a A\\n\\
+                     keycode  61 = slash question slash question\\n'",
+        );
+        let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", test, "--nocapture"])
+            .env(CHILD, test)
+            .env("PATH", &bin);
+        assert_child_ok(cmd.output().unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn capture_until_refuses_without_a_usable_display_or_stop_key() {
+        let test = "capture::tests::capture_until_refuses_without_a_usable_display_or_stop_key";
+        if std::env::var(CHILD).as_deref() == Ok(test) {
+            let ends = Ends {
+                text_search: &["Escape".into()],
+                run: &[],
+                undo: &[],
+            };
+            let case = std::env::var("KEYBIND_FIND_CAPTURE_CASE").unwrap();
+            match case.as_str() {
+                "no-display" => {
+                    for e in [
+                        capture_until(&ends, |_| Ok(())).unwrap_err().to_string(),
+                        capture(|_| Ok(())).unwrap_err().to_string(),
+                    ] {
+                        assert!(e.contains("needs an X display"), "{e}");
+                    }
+                }
+                "wayland" => {
+                    let e = capture_until(&ends, |_| Ok(())).unwrap_err().to_string();
+                    assert_eq!(e, "key capture needs X11");
+                }
+                "no-stop-key" => {
+                    let e = capture_until(&ends, |_| Ok(())).unwrap_err().to_string();
+                    assert!(
+                        e.contains("no Escape key") && e.contains("could not be stopped"),
+                        "{e}"
+                    );
+                }
+                other => panic!("unknown case {other}"),
+            }
+            return;
+        }
+        let run = |case: &str,
+                   display: Option<&str>,
+                   wayland: Option<&str>,
+                   path: Option<&std::path::Path>| {
+            let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+            cmd.args(["--exact", test, "--nocapture"])
+                .env(CHILD, test)
+                .env("KEYBIND_FIND_CAPTURE_CASE", case)
+                .env_remove("DISPLAY")
+                .env_remove("WAYLAND_DISPLAY")
+                .env_remove("PATH");
+            if let Some(d) = display {
+                cmd.env("DISPLAY", d);
+            }
+            if let Some(w) = wayland {
+                cmd.env("WAYLAND_DISPLAY", w);
+            }
+            if let Some(p) = path {
+                cmd.env("PATH", p);
+            }
+            assert_child_ok(cmd.output().unwrap());
+        };
+        run("no-display", None, None, None);
+        run("wayland", None, Some("wayland-0"), None);
+        // The layout has no Escape key to end the session; refused before connecting to the X display.
+        let dir = crate::test_tmp().join(format!("kbf-capture-nostop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let bin = dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        write_script(
+            &bin.join("xmodmap"),
+            "printf 'keycode  38 = a A a A\\nkeycode  61 = slash question\\n'",
+        );
+        run("no-stop-key", Some(":99"), None, Some(&bin));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

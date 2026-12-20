@@ -2330,4 +2330,22 @@ mod tests {
             Some(0)
         );
     }
+
+    #[test]
+    fn signal_key_search_connects_and_reports_a_missing_socket() {
+        let dir = crate::test_tmp().join(format!("kbf-picker-signal-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("keys.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+        signal_key_search(&sock).unwrap();
+        listener.accept().unwrap();
+        std::fs::remove_file(&sock).unwrap();
+        let e = signal_key_search(&sock).unwrap_err().to_string();
+        assert!(
+            e.contains("connecting to") && e.contains(&sock.display().to_string()),
+            "{e}"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
