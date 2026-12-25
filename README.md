@@ -1275,9 +1275,9 @@ the window manager was started with, not only your shell's. If it isn't, use the
 
 Other channels:
 
-- a static binary and a `.deb` on the [GitHub release page](https://github.com/Benjmhart/keybind-find/releases)
+- static binaries (x86_64, riscv64) and a `.deb` (amd64) on the [GitHub release page](https://github.com/Benjmhart/keybind-find/releases)
 - crates.io: `cargo install keybind-find`
-- `cargo binstall keybind-find`: the release's static binary, without building (x86_64)
+- `cargo binstall keybind-find`: the release's static binary, without building (x86_64, riscv64)
 - Nix: `nix run github:Benjmhart/keybind-find`
 
 ## Bind it to `Super+/`
