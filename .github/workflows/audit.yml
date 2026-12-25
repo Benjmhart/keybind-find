@@ -1,0 +1,25 @@
+# Weekly (Ben 2026-12-25): Cargo.lock against RustSec's list of known vulnerabilities. Fails only on a vulnerability;
+# unmaintained and yanked crates are printed as warnings. Scheduled runs use the default branch (main), the released code.
+name: audit
+
+on:
+  schedule:
+    - cron: "23 9 * * 1"
+  pull_request:
+    paths: [Cargo.lock, .github/workflows/audit.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner image's Rust builds the tool; the project's pinned toolchain isn't needed to read Cargo.lock.
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit

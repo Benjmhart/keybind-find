@@ -5,6 +5,14 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Releases carry a static riscv64 binary (`riscv64gc-unknown-linux-musl`) beside the x86_64 one; the test suite runs on riscv64 hardware in CI.
+
+### Security
+
+- `serde_json` 1.0.157 (RUSTSEC-2026-0650, RUSTSEC-2026-0659 and a `RawValue` validation fix) and `rustix` 1.1.7 (RUSTSEC-2026-0486). `Cargo.lock` is now checked against RustSec every week.
+
 ### Fixed
 
 - alacritty: a key that works only in Vi mode or while searching is tagged with the states it works in (`[alacritty_mode=vi]`, `[alacritty_mode=search,vi_search]`), not listed as a key that works any time; a binding that needs a mode it also excludes, which alacritty never fires, is left out with a note.
