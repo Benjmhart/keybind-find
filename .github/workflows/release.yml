@@ -46,6 +46,8 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_STRIP: "true"
           CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+          # Unlike x86_64's, this musl target links dynamically by default.
+          CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_MUSL_RUSTFLAGS: -C target-feature=+crt-static
       - name: Static
         run: file "target/$TARGET/release/keybind-find" | grep 'static' | grep -q 'stripped' && "target/$TARGET/release/keybind-find" --help
       - name: Static, riscv64 (run under qemu)
