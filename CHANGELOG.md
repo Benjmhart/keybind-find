@@ -5,6 +5,8 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-25
+
 ### Added
 
 - Releases carry a static riscv64 binary (`riscv64gc-unknown-linux-musl`) beside the x86_64 one; the test suite runs on riscv64 hardware in CI.
@@ -209,7 +211,8 @@ Everything below is new.
 
 - `config.toml` rebinds keybind-find's own picker keys (run, text search, undo, key search, scope); its own keys are listed too.
 
-[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.2...staging
+[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.3...staging
+[1.5.3]: https://github.com/Benjmhart/keybind-find/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/Benjmhart/keybind-find/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Benjmhart/keybind-find/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Benjmhart/keybind-find/compare/v1.4.1...v1.5.0
