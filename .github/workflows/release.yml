@@ -1,12 +1,15 @@
 # Releases (story 5.5): a pushed `v*` tag builds static musl binaries (x86_64, riscv64), a .deb and SHA256SUMS, and attaches them to a
 # draft GitHub release whose notes are the tag's CHANGELOG.md section. Publishing the draft is left to a person. The
 # same tag publishes the crates to crates.io (Ben, 2026-11-23) by trusted publishing: no stored token; crates.io trusts
-# this repository's release.yml. Third-party actions are pinned to commit SHAs (tag in the comment), as in ci.yml.
+# this repository's release.yml. A pull request into `main` (a release PR) runs the build job alone and publishes
+# nothing, so a broken build shows before the tag is pushed. Third-party actions are pinned to commit SHAs (tag in the comment), as in ci.yml.
 name: release
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    branches: [main, staging] # TEMP: staging, to run this once
 
 permissions:
   contents: read
@@ -32,7 +35,7 @@ jobs:
       - name: Tag matches Cargo.toml
         run: |
           v=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "keybind-find") | .version')
-          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME is not Cargo.toml's version $v"; exit 1; }
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME is not Cargo.toml's version $v"; exit 1; }
           echo "VERSION=$v" >> "$GITHUB_ENV"
       - name: Release notes from CHANGELOG.md
         run: |
@@ -86,6 +89,7 @@ jobs:
 
   release:
     needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -112,7 +116,7 @@ jobs:
   # then keybind-find. A version already there is skipped, so a re-run is safe; a pre-release tag publishes nothing.
   crates-io:
     needs: build
-    if: ${{ !contains(github.ref_name, '-') }}
+    if: ${{ github.event_name == 'push' && !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
