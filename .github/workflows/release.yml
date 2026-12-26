@@ -53,10 +53,10 @@ jobs:
       - name: Static, riscv64 (run under qemu)
         run: |
           sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install -y -q --no-install-recommends qemu-user-static
+          sudo apt-get -o Acquire::Retries=3 install -y -q --no-install-recommends qemu-user
           f="target/$RISCV/release/keybind-find"
           file "$f" | grep 'RISC-V' | grep 'static' | grep -q 'stripped'
-          qemu-riscv64-static "$f" --help
+          qemu-riscv64 "$f" --help
       - name: Tarballs
         run: |
           for t in "$TARGET" "$RISCV"; do
