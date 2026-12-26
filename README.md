@@ -30,27 +30,27 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | qtile | the keys the running qtile has bound (`qtile cmd-obj -o root -f display_kb`), each with its description, chords as key sequences | none on X11 ([below](#qtile)) |
 | any other X11 window manager (dwm, …) | the focused window, so every app below works; not the window manager's own keys, but sxhkd's when it runs | an EWMH window manager (it sets `_NET_ACTIVE_WINDOW`) |
 | niri | its binds from your `config.kdl` (following `include`), each with its `hotkey-overlay-title` or else its action, and the focused window from `niri msg` | none; niri's own binds are listed, not sent ([below](#niri)) |
-| labwc | the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's built in) as labwc applies them, grouped under the comments that head them | none; no focused window is read ([below](#labwc)) |
+| labwc | the keybinds of the `rc.xml` labwc reads, each with its actions, over labwc's built-in keys (0.20.2's and 0.20.3's built in) as labwc applies them, grouped under the comments that head them | none; no focused window is read ([below](#labwc)) |
 | other Wayland compositors (river, wayfire, …) | espanso only: the focused window isn't read, so no app below | untested |
 | alacritty | its keys: alacritty's defaults merged with your `[[keyboard.bindings]]`; a key that works only in Vi mode or while searching is tagged with the states it works in (`[alacritty_mode=vi]`, `[alacritty_mode=search,vi_search]`: normal, vi, search, or search from Vi mode), since keybind-find can't tell which mode alacritty is in; the scrolling keys (shift+PageUp, …) don't work while a full-screen program such as vim or less runs | none |
 | Ghostty | its keys from `ghostty +list-keybinds`, as your config sets them | none ([below](#ghostty)) |
 | WezTerm | its keys from `wezterm show-keys`, as WezTerm reads your `wezterm.lua` (defaults, key tables, leader), and the program in its focused pane | none ([below](#wezterm)) |
-| kitty | its default shortcuts for its version (0.49.2 built in) with your `kitty.conf` maps on top | none; the program in a tab needs remote control ([below](#kitty)) |
-| foot | its default key, search and URL bindings for its version (1.28.0 built in) with your `foot.ini` on top, and its text bindings | none ([below](#foot)) |
-| Xfce Terminal | its menu and scrolling shortcuts: xfce4-terminal's defaults for its version (1.2.0 built in) with your `accels.scm` on top | none ([below](#xfce-terminal)) |
-| Konsole | its shortcuts: Konsole's defaults (26.08.2's built in) with your Configure Keyboard Shortcuts changes, shortcut scheme and profile shortcuts on top | none ([below](#konsole)) |
+| kitty | its default shortcuts for its version (0.49.2 and 0.51.1 built in) with your `kitty.conf` maps on top | none; the program in a tab needs remote control ([below](#kitty)) |
+| foot | its default key, search and URL bindings for its version (1.28.0 and 1.29.0 built in) with your `foot.ini` on top, and its text bindings | none ([below](#foot)) |
+| Xfce Terminal | its menu and scrolling shortcuts: xfce4-terminal's defaults for its version (1.2.0 and 1.2.1 built in) with your `accels.scm` on top | none ([below](#xfce-terminal)) |
+| Konsole | its shortcuts: Konsole's defaults (26.12.0's built in) with your Configure Keyboard Shortcuts changes, shortcut scheme and profile shortcuts on top | none ([below](#konsole)) |
 | GNOME Terminal | its keyboard shortcuts as its preferences set them, from `gsettings` (not on GNOME under Wayland, where the window isn't read) | `gsettings` ([below](#gnome-terminal)) |
 | zellij | its keys in every mode, each tagged with its mode (`input_mode`): the installed zellij's keybinding preset (from 0.46) or default keys (before), with your `config.kdl` on top | none ([below](#zellij)) |
 | nvim | your maps from a headless nvim with your config, with each map's `desc` | none |
 | Emacs | the keys active in the buffer you are in, from the running Emacs over its server, with its major mode and evil state; with no server, the global map (and evil's) of your init file from `emacs --batch` | `server-start` in your init, or `emacs --daemon`, for the live read ([below](#emacs)) |
 | vim | your maps (`:map`, `:map!`, `:tmap`, `:lmap`): asked of the running vim when it has a server (with its buffer's maps, mode and filetype), else from a headless vim with your vimrc; not vim's built-in keys | none; without a server it runs your vimrc ([below](#vim)) |
-| nano | its main-menu keys: nano's defaults for its version (7.2, 8.4 and 9.2 built in) with your nanorc's `bind`/`unbind` on top | none ([below](#nano)) |
+| nano | its main-menu keys: nano's defaults for its version (7.2, 8.4, 9.2 and 9.4 built in) with your nanorc's `bind`/`unbind` on top | none ([below](#nano)) |
 | micro | its keys: micro's defaults for its version (2.0.11, 2.0.14 and 2.0.15 built in) with your `bindings.json` on top | none ([below](#micro)) |
 | Midnight Commander | its keys by section (file manager, panel, editor, viewer, …): mc's compiled-in defaults (4.8.33's built in) with the system and your keymap on top | none ([below](#midnight-commander)) |
 | yazi | its keys: yazi's default keymap for its version (25.4.8, 25.5.31 and 26.9.1 built in) with your `keymap.toml` merged in | none ([below](#yazi)) |
 | ranger | its file-browser keys: ranger's default rc.conf (1.9.4's built in, the same since 1.9.3) with `/etc/ranger/rc.conf` and yours on top | none ([below](#ranger)) |
 | lf | its keys in normal, visual and command-line mode, from the running lf when it has them, else lf r42's defaults with your `lfrc` on top | none ([below](#lf)) |
-| lazygit | its keys by panel, as its own keybindings cheatsheet lists them: lazygit 0.66.2's defaults with your `config.yml` and the repo's `.git/lazygit.yml` on top | none ([below](#lazygit)) |
+| lazygit | its keys by panel, as its own keybindings cheatsheet lists them: its version's defaults (0.66.2 and 0.69.0 built in) with your `config.yml` and the repo's `.git/lazygit.yml` on top | none ([below](#lazygit)) |
 | nnn | its keys as built (nnn 5.3's), plus the plugin (`;` + key) and bookmark (`b` + key) keys of the running nnn's `NNN_PLUG` and `NNN_BMS` | none ([below](#nnn)) |
 | Kakoune | its keys by mode (normal, goto, view, object, insert, prompt, user modes): Kakoune's built-in keys (2026.05.21's built in) with the running session's mappings on top, else your kakrc and autoload files' | none ([below](#kakoune)) |
 | helix | its keys in normal, select and insert mode: helix's default keymap for its version (25.01.1 and 25.07.1 built in) with your `config.toml` keys merged in | none ([below](#helix)) |
@@ -61,14 +61,14 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | bash, zsh, fish | the prompt's line-editing keys from the shell itself: bash's `bind -p`/`-s`/`-X` (with your `.inputrc`), zsh's `bindkey -L`, fish's `bind` (every mode) | none; it runs your rc files: [below](#shells-run-your-rc-files) |
 | less | its keys from `less --help`, with your lesskey file's `#command` binds on top; also under `man`, `git log`, `systemctl status` | none; your keys need less 582+ and the lesskey source file ([below](#less)) |
 | mpv | the bindings of a headless mpv started with your config: built-ins, your `input.conf` and keys your scripts bind at load, with each one's comment | none; it starts mpv on every `Super+/` ([below](#mpv)) |
-| zathura | its keys: zathura's defaults for its version (0.5.2, 0.5.11 and 2026.10.23 built in) with your zathurarc's `map`/`unmap` on top | none ([below](#zathura)) |
+| zathura | its keys: zathura's defaults for its version (0.5.2, 0.5.11, 2026.10.23 and 2026.12.22 built in) with your zathurarc's `map`/`unmap` on top | none ([below](#zathura)) |
 | VS Code, VSCodium, Code - OSS | the default keys (1.143.1's built in), your installed extensions' and your `keybindings.json` on top, each tagged with where it works; the file's language guessed from the title | none ([below](#vs-code)) |
-| Zed | its default keymaps (1.25.3's built in) for your base keymap and vim or helix mode, with your `keymap.json` on top, each tagged with its context; the file's extension guessed from the title | none ([below](#zed)) |
+| Zed | its default keymaps (1.34.0's built in) for your base keymap and vim or helix mode, with your `keymap.json` on top, each tagged with its context; the file's extension guessed from the title | none ([below](#zed)) |
 | qutebrowser | its bindings by mode, asked of the running browser (defaults, `config.py`, `autoconfig.yml`, `:bind`s, as `qute://bindings` lists them) with the mode it is in; else 3.7.0's defaults with your `autoconfig.yml` on top | none ([below](#qutebrowser)) |
 | GIMP | its keyboard shortcuts by menu group, named as its menus name them: GIMP 3.2.8's defaults (built in; 3.2.6's are the same) with your `shortcutsrc` applied as GIMP applies it | none ([below](#gimp)) |
 | Inkscape | its keyboard shortcuts by section, named as its Keyboard preferences name them: the preset it loads (its own, Xara, Corel, …) with your `keys/default.xml` on top, as Inkscape reads them | none ([below](#inkscape)) |
 | LibreOffice | the shortcuts of the module in front (Writer, Calc, Impress, Draw, Math, Base, Start Center) and the global ones, named as its menus name them: its installed defaults with your Tools › Customize › Keyboard changes, as LibreOffice reads them | none ([below](#libreoffice)) |
-| Obsidian | its default hotkeys (1.14.5's built in) with your vault's `.obsidian/hotkeys.json` on top, the vault picked by window title | none ([below](#obsidian)) |
+| Obsidian | its default hotkeys (1.16.2's built in) with your vault's `.obsidian/hotkeys.json` on top, the vault picked by window title | none ([below](#obsidian)) |
 | st, surf, tabbed, dwm | their stock keys from `config.def.h` at st 0.9.3, surf 2.1, tabbed 0.9 and dwm 6.8 (dwm's in a dwm session, whatever window has focus); a patched `config.h` isn't read: replace the sheet with your own of the same name | none ([below](#suckless-st-surf-tabbed-dwm)) |
 | browsers | built-in sheets for Gmail, YouTube and GitHub; any web app you write a sheet for | none; GitHub's needs a URL-in-title extension ([docs/sheets.md](docs/sheets.md)) |
 | Firefox / Chromium keys | the browser's own shortcuts (tabs, navigation, find, dev tools) in Firefox, LibreWolf, Zen, Chromium, Chrome, Brave and Edge, from built-in sheets | none ([below](#firefox-and-chromium)) |
@@ -139,7 +139,7 @@ used.
 ### zathura
 
 In a zathura window, keybind-find lists zathura's keys by mode (`normal`, `index`, `presentation`, `fullscreen`,
-`insert`): the defaults of your zathura's version (from `zathura --version`; 0.5.2, 0.5.11 and 2026.10.23 are built in,
+`insert`, and `visual` since 2026.12.22): the defaults of your zathura's version (from `zathura --version`; 0.5.2, 0.5.11, 2026.10.23 and 2026.12.22 are built in,
 generated from zathura's and girara's source at each tag; another version uses the nearest of the same major version,
 else the nearest older, and says so), with the `map` and `unmap` lines of the zathurarc files zathura reads laid over
 them, in its order: `zathurarc` in each `$XDG_CONFIG_DIRS` directory (else `/etc/xdg`) from the last, `/etc/zathurarc`,
@@ -196,8 +196,8 @@ yet.
 ### Zed
 
 Over a Zed window (app id or X11 class `dev.zed.Zed`, or its `-Preview`, `-Nightly` and `-Dev` channels), keybind-find
-lists Zed's keys without running Zed: the Linux keymaps of Zed 1.25.3 built in
-([data/zed/1.25.3/](data/zed/1.25.3), GPL-3.0-or-later, as Zed's assets), loaded as Zed loads them. That is the
+lists Zed's keys without running Zed: the Linux keymaps of Zed 1.34.0 built in
+([data/zed/1.34.0/](data/zed/1.34.0), GPL-3.0-or-later, as Zed's assets), loaded as Zed loads them. That is the
 default keymap, then your `base_keymap`'s (VS Code, JetBrains, Sublime Text, Atom, Emacs or Cursor; `Zed` and
 `TextMate` add none, `None` loads no defaults at all), then Zed's vim keymap when `vim_mode` or `helix_mode` is on,
 then Zed's specific overrides, then your `keymap.json` on top. A bind of yours replaces the one before it with the same key and the same context, and
@@ -363,7 +363,7 @@ Limits:
 ### Obsidian
 
 In an Obsidian window (class or app id `obsidian`, or `md.obsidian.Obsidian`, Obsidian's desktop name and the
-Flatpak's id), keybind-find lists Obsidian's command hotkeys: the defaults of Obsidian 1.14.5 (read from that
+Flatpak's id), keybind-find lists Obsidian's command hotkeys: the defaults of Obsidian 1.16.2 (read from that
 release's app bundle; Obsidian isn't run, and every version gets these), with the
 focused vault's `.obsidian/hotkeys.json` on top, as Obsidian uses it: a command you gave hotkeys has only yours, and
 one you cleared has none. Your vaults are listed in `obsidian.json`, the first found of `$XDG_CONFIG_HOME/obsidian`
@@ -375,7 +375,7 @@ and a one-line note. A plugin's hotkey is listed under the plugin's id; it, and 
 you gave one, are described by their command id. Only the `.obsidian` config folder is read (a vault set to another
 config folder keeps that inside Obsidian), and only command hotkeys are listed: keys that aren't commands, such as
 the editor's own (CodeMirror's), aren't. The installed version is the one the window title ends with, checked against
-1.14.5 (see [Where the keys come from](#where-the-keys-come-from)); a title without one (a pop-out window, or `keybind-find
+1.16.2 (see [Where the keys come from](#where-the-keys-come-from)); a title without one (a pop-out window, or `keybind-find
 dump obsidian` from a shell) is an unknown version.
 
 ### Firefox and Chromium
@@ -471,7 +471,7 @@ editor (ex-vi, busybox), the list is still `vim`'s.
 ### nano
 
 Over nano or rnano in a terminal, keybind-find lists nano's main-menu keys: the defaults of your nano's version
-(from `nano --version`; 7.2, 8.4 and 9.2 are built in, taken from nano's source at each tag; another version uses
+(from `nano --version`; 7.2, 8.4, 9.2 and 9.4 are built in, taken from nano's source at each tag; another version uses
 the nearest of the same major version, else the nearest older, and says so), with the `bind` and `unbind` lines of
 `/etc/nanorc` and then your nanorc (the first readable of `~/.nanorc`, `$XDG_CONFIG_HOME/nano/nanorc`,
 `~/.config/nano/nanorc`) laid over them, for the `main` and `all` menus, as nano reads them: a key name or a function
@@ -578,7 +578,7 @@ Over lazygit in a terminal, keybind-find lists the rows of lazygit's own keybind
 docs show), filed under their panel (`Files`, `Commits`, `Global keybindings`, `List panel navigation`, …), each key
 one entry described by the row's action, with the config key that sets it (`universal.quit`) as its command. The
 defaults are lazygit's for your version (asked of the focused lazygit's own binary, `/proc/<pid>/exe --version`, else
-of `lazygit --version` on PATH; 0.66.2's are built in, the nearest is used with a note for another version). On top come the `keybinding:` sections of the files lazygit reads, in lazygit's order: the
+of `lazygit --version` on PATH; 0.66.2's and 0.69.0's are built in, the nearest is used with a note for another version). On top come the `keybinding:` sections of the files lazygit reads, in lazygit's order: the
 files `--use-config-file`/`LG_CONFIG_FILE` names (comma-separated, in order; a missing one gets a line), else
 `config.yml` in `--use-config-dir`/`CONFIG_DIR`, else the first `jesseduffield/lazygit/config.yml`, then the first
 `lazygit/config.yml`, in `$XDG_CONFIG_HOME` (else `~/.config`) then each `$XDG_CONFIG_DIRS` directory (else
@@ -587,7 +587,7 @@ the repo, the outermost first (the repo's own `.lazygit.yml` isn't read, as lazy
 `.git/lazygit.yml` (the main repo's for a linked worktree), found with `git rev-parse` in lazygit's directory. The
 flags, the variables and the directory come from the focused lazygit's process (keybind-find's own for `keybind-find
 dump lazygit`). Each field a file sets replaces the default's keys; a legacy `-alt` field (`quit-alt1`, …) adds its
-keys to the main one, so `quit: X` gives `X` and `<ctrl+c>`, as in lazygit. `<disabled>`, an empty value and `null`
+keys to the main one, so `quit: X` gives `X` and `<ctrl+c>`, as in lazygit (from 0.69 on, a list such as `quit: [X]` is all the keys, without `<ctrl+c>`). `<disabled>`, an empty value and `null`
 unbind; a row left with no key isn't listed. lazygit re-reads its files when they change, so this is what it uses.
 
 The files are YAML, and keybind-find reads only their `keybinding:` section (and a top-level `quitOnTopLevelReturn:`
@@ -880,7 +880,7 @@ and only zellij's keys.
 ### kitty
 
 In a kitty window, keybind-find lists kitty's default shortcuts for its version (from kitty's
-`kitty/options/definition.py` at 0.49.2; another version gets the nearest, with a one-line note; with no `kitty` on
+`kitty/options/definition.py` at 0.49.2 and 0.51.1; another version gets the nearest, with a one-line note; with no `kitty` on
 `PATH` or in `~/.local/kitty.app/bin`, the newest) with your `kitty.conf` on top, read as kitty reads it: the file in
 `$KITTY_CONFIG_DIRECTORY`, else the first `kitty/kitty.conf` under `$XDG_CONFIG_HOME`, `~/.config`, then each
 `$XDG_CONFIG_DIRS` entry (a config directory you can't write to, which kitty skips, is still read), following
@@ -911,7 +911,7 @@ kitty's own documentation warns.
 ### foot
 
 In a foot window (app_id `foot`, or `footclient` in server mode), keybind-find lists foot's default bindings for its
-version (from foot's `config.c` at 1.28.0, each described from foot.ini(5); another version gets
+version (from foot's `config.c` at 1.28.0 and 1.29.0, each described from foot.ini(5); another version gets
 the nearest, with a one-line note; with no `foot` on `PATH`, the newest) with your `foot.ini` on top, read as foot
 reads it: the first of `$XDG_CONFIG_HOME/foot/foot.ini` (else `~/.config/foot/foot.ini`) and each `$XDG_CONFIG_DIRS`
 entry's `foot/foot.ini` (else `/etc/xdg/foot/foot.ini`), following `include=` (absolute or `~/`). `[key-bindings]`
@@ -934,7 +934,7 @@ the program inside.
 ### Xfce Terminal
 
 In an Xfce Terminal window (X11 class `Xfce4-terminal`, Wayland app id `xfce4-terminal`), keybind-find lists its menu
-and scrolling shortcuts (`shift+Up`, `shift+Prior`, …): the defaults of your xfce4-terminal's version (from `xfce4-terminal --version`; 1.2.0's are built in, the
+and scrolling shortcuts (`shift+Up`, `shift+Prior`, …): the defaults of your xfce4-terminal's version (from `xfce4-terminal --version`; 1.2.0's and 1.2.1's are built in, the
 nearest is used with a note for another version, and the newest when it isn't installed) with your
 `~/.config/xfce4/terminal/accels.scm` on top (the first found under `$XDG_CONFIG_HOME` or `~/.config`, then each
 `$XDG_CONFIG_DIRS` entry, then `/etc/xdg`, as Xfce looks for it), which Edit → Preferences → Shortcuts writes: a changed shortcut replaces the default, an empty one removes
@@ -946,7 +946,7 @@ has tabs; otherwise, or under Wayland, only Xfce Terminal's own shortcuts are li
 
 In a Konsole window (X11 class `konsole`, Wayland app id `org.kde.konsole`), keybind-find lists Konsole's own
 shortcuts (tabs, splits, copy and paste, find, fonts, monitoring, …). Konsole has no way to print them, so its
-defaults are built in: Konsole 26.08.2's, with the KDE Frameworks 6.31 standard shortcuts it keeps and the window's
+defaults are built in: Konsole 26.12.0's, with the KDE Frameworks 6.33 standard shortcuts it keeps and the window's
 own (Find Action, What's This, Open Menu); one version, checked against the installed Konsole with `konsole --version`
 (run with Qt's offscreen platform, so no window opens; see [Where the keys come from](#where-the-keys-come-from)). On
 top go the
@@ -1143,7 +1143,7 @@ that way isn't.
 `keybind-find dump labwc` works without labwc running.
 
 labwc's 16 built-in keys (`Alt+Tab`, `Super+Return`, the `Super`+arrow snaps, the volume and brightness keys, …) are
-pinned per version (0.20.2's built in; another version gets them with a note) and listed under `labwc defaults` where
+pinned per version (0.20.2's and 0.20.3's built in; another version gets them with a note) and listed under `labwc defaults` where
 labwc binds them: at a `<default/>` in `<keyboard>`, and when no keybind was read at all (no file, no `<keyboard>`, or
 none labwc accepts). A `<keyboard>` with keybinds of its own and no `<default/>` lists only those. A key bound again
 replaces the earlier binding, a default included, and a keybind with no action (`<keybind key="W-a"/>`, or the action

@@ -12,13 +12,22 @@ use std::time::Duration;
 
 type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
-const REGISTRY: &[(&str, &str)] = &[(
-    "1.2.0",
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/data/xfce4_terminal/1.2.0.toml"
-    )),
-)];
+const REGISTRY: &[(&str, &str)] = &[
+    (
+        "1.2.0",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/xfce4_terminal/1.2.0.toml"
+        )),
+    ),
+    (
+        "1.2.1",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/xfce4_terminal/1.2.1.toml"
+        )),
+    ),
+];
 
 const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -302,7 +311,7 @@ mod tests {
     }
 
     fn pinned() -> Pinned {
-        toml::from_str(REGISTRY[0].1).unwrap()
+        toml::from_str(REGISTRY.last().unwrap().1).unwrap()
     }
 
     fn get<'a>(s: &'a Sheet, action: &str) -> Vec<(&'a str, &'a str)> {
@@ -316,10 +325,10 @@ mod tests {
 
     #[test]
     fn pinned_defaults() {
-        let text = REGISTRY[0].1;
+        let text = REGISTRY.last().unwrap().1;
         assert!(
-            text.contains("tag xfce4-terminal-1.2.0")
-                && text.contains("bcc92696a1526b85875f03c21b265bd376bce00d")
+            text.contains("tag xfce4-terminal-1.2.1")
+                && text.contains("8c65365970c487a9d8fd2d06a5913c488c2859b8")
         );
         assert!(
             text.contains("terminal/terminal-window.c")
@@ -610,7 +619,7 @@ mod tests {
         assert_eq!(s.binds["xfce4-terminal"].len(), 37);
         assert_eq!(
             notes,
-            ["xfce4_terminal's version is unknown: using the defaults of 1.2.0"]
+            ["xfce4_terminal's version is unknown: using the defaults of 1.2.1"]
         );
     }
 

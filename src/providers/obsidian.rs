@@ -15,10 +15,10 @@ use std::path::{Path, PathBuf};
 /// The newest release at the time; every Obsidian gets these defaults, with a note when the title names another version.
 const PINNED: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/data/obsidian/1.14.5.toml"
+    "/data/obsidian/1.16.2.toml"
 ));
 /// `PINNED`'s version.
-const VERSION: &str = "1.14.5";
+const VERSION: &str = "1.16.2";
 
 /// The Flatpak's app id.
 const FLATPAK: &str = "md.obsidian.Obsidian";
@@ -66,7 +66,7 @@ pub fn sheet(ctx: &Context) -> anyhow::Result<(Sheet, Option<Source>)> {
     Ok((sheet, Some(source)))
 }
 
-/// The installed Obsidian against the pin, by the version its window title ends with (`<vault> - Obsidian 1.14.5`);
+/// The installed Obsidian against the pin, by the version its window title ends with (`<vault> - Obsidian 1.16.2`);
 /// any other title (a pop-out's `Obsidian`, none) is an unknown version.
 fn pick(title: Option<&str>) -> anyhow::Result<(Option<String>, Source)> {
     let installed = title
@@ -353,19 +353,19 @@ mod tests {
 
     #[test]
     fn pinned_file() {
-        assert!(PINNED.contains("obsidian-1.14.5.asar.gz"), "release asset");
+        assert!(PINNED.contains("obsidian-1.16.2.asar.gz"), "release asset");
         let sha = PINNED.split("SHA-256 ").nth(1).unwrap();
         let (hex, rest) = sha.split_at(64);
         assert!(hex.bytes().all(|b| b.is_ascii_hexdigit()) && rest.starts_with('.'));
         let p = pinned();
-        assert_eq!(p.obsidian_version, "1.14.5");
+        assert_eq!(p.obsidian_version, "1.16.2");
         let mut ids: Vec<_> = p.command.iter().map(|c| &c.id).collect();
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), p.command.len(), "duplicate id");
         let (sheet, left_out) = parse(&p, &BTreeMap::new());
         assert_eq!(left_out, 0, "every key translates");
-        assert_eq!(sheet.title, "Obsidian 1.14.5");
+        assert_eq!(sheet.title, "Obsidian 1.16.2");
         assert_eq!(keys(&sheet, "command-palette:open"), ["ctrl+p"]);
         let palette = &sheet.binds["command-palette"][0];
         assert_eq!(palette.desc, "Open command palette");
@@ -375,6 +375,10 @@ mod tests {
         );
         assert_eq!(keys(&sheet, "app:go-back"), ["ctrl+alt+Left"]);
         assert_eq!(keys(&sheet, "workspace:goto-tab-8"), ["ctrl+8"]);
+        assert_eq!(
+            keys(&sheet, "switcher:search-file-menu"),
+            ["ctrl+shift+backslash"]
+        );
     }
 
     #[test]
@@ -482,7 +486,7 @@ mod tests {
         );
         let env = env_for(dir.join("two"));
         assert_eq!(
-            vault(Some("B - Obsidian 1.14.5"), &env, &mut notes),
+            vault(Some("B - Obsidian 1.16.2"), &env, &mut notes),
             Some("/v/B".into())
         );
         assert!(notes.is_empty(), "{notes:?}");
@@ -509,7 +513,7 @@ mod tests {
         );
         let twins = env_for(dir.join("twins"));
         assert_eq!(
-            vault(Some("Note - Work - Obsidian 1.14.5"), &twins, &mut notes),
+            vault(Some("Note - Work - Obsidian 1.16.2"), &twins, &mut notes),
             None
         );
         assert_eq!(notes.len(), 1, "{notes:?}");
@@ -599,9 +603,9 @@ mod tests {
         assert_eq!(left_out, 1);
         // The rest are the defaults.
         assert_eq!(keys(&sheet, "command-palette:open"), ["ctrl+p"]);
-        // The 43 default hotkeys (41 commands), less `workspace:close`'s, plus the plugin's and strikethrough's.
+        // The 44 default hotkeys (42 commands), less `workspace:close`'s, plus the plugin's and strikethrough's.
         let total: usize = sheet.binds.values().map(Vec::len).sum();
-        assert_eq!(total, 44);
+        assert_eq!(total, 45);
     }
 
     #[test]
@@ -646,14 +650,14 @@ mod tests {
         let d = dir.display().to_string();
         let env = move |k: &str| (k == "XDG_CONFIG_HOME").then(|| d.clone());
         let (sheet, notes) =
-            sheet_with(PINNED, Some("Note - Work - Obsidian 1.14.5"), &env).unwrap();
+            sheet_with(PINNED, Some("Note - Work - Obsidian 1.16.2"), &env).unwrap();
         assert_eq!(keys(&sheet, "editor:toggle-bold"), ["ctrl+shift+b"]);
         assert_eq!(
             notes,
             ["1 hotkey(s) left out: a key or modifier keybind-find can't name"]
         );
         // The title picks the malformed vault: its note, and the defaults.
-        let (sheet, notes) = sheet_with(PINNED, Some("Broken - Obsidian 1.14.5"), &env).unwrap();
+        let (sheet, notes) = sheet_with(PINNED, Some("Broken - Obsidian 1.16.2"), &env).unwrap();
         assert_eq!(sheet.binds, defaults.binds);
         assert_eq!(notes.len(), 1, "{notes:?}");
         assert!(
@@ -674,30 +678,30 @@ mod tests {
         super::pinned::assert_data("obsidian", &format!("{VERSION}.toml"));
         assert!(PINNED.contains(VERSION));
         let src = |i: Option<&str>, mismatch| Source {
-            defaults: "1.14.5".into(),
+            defaults: "1.16.2".into(),
             installed: i.map(Into::into),
             checked: true,
             mismatch,
         };
         assert_eq!(
-            pick(Some("Work - Obsidian 1.14.5")).unwrap(),
-            (None, src(Some("1.14.5"), false))
+            pick(Some("Work - Obsidian 1.16.2")).unwrap(),
+            (None, src(Some("1.16.2"), false))
         );
         assert_eq!(
             pick(Some("n - Work - Obsidian 1.15.0")).unwrap(),
             (
                 Some(
-                    "obsidian 1.15.0: using the defaults of 1.14.5; add data/obsidian/1.15.0.toml"
+                    "obsidian 1.15.0: using the defaults of 1.16.2; add data/obsidian/1.15.0.toml"
                         .into()
                 ),
                 src(Some("1.15.0"), true)
             )
         );
-        for title in [Some("Obsidian"), None, Some("Work - Obsidian v1.14.5")] {
+        for title in [Some("Obsidian"), None, Some("Work - Obsidian v1.16.2")] {
             assert_eq!(
                 pick(title).unwrap(),
                 (
-                    Some("obsidian's version is unknown: using the defaults of 1.14.5".into()),
+                    Some("obsidian's version is unknown: using the defaults of 1.16.2".into()),
                     src(None, true)
                 ),
                 "{title:?}"

@@ -1,4 +1,4 @@
-// Zed's assets/keymaps/linux/cursor.json at tag v1.25.3 (commit 8dd255c3eafb5231056fe4e6f601cedd011f1c93), GPL-3.0-or-later
+// Zed's assets/keymaps/linux/cursor.json at tag v1.34.0 (commit 26894dd00047bf8ee8eeed0bfb555ea347054986), GPL-3.0-or-later
 // (the licence of crates/assets, which embeds assets/), read by keybind-find's zed provider. Unchanged below this header.
 [
   // Cursor for MacOS. See: https://docs.cursor.com/kbd
@@ -21,18 +21,7 @@
       "ctrl-shift-i": "agent::ToggleFocus",
       "ctrl-shift-l": "agent::AddSelectionToThread", // In cursor uses "Ask" mode
       "ctrl-l": "agent::AddSelectionToThread", // In cursor uses "Agent" mode
-      "ctrl-k": "assistant::InlineAssist",
       "shift-alt-h": "call_hierarchy::ShowIncomingCalls",
-    },
-  },
-  {
-    "context": "InlineAssistant > Editor",
-    "use_key_equivalents": true,
-    "bindings": {
-      "ctrl-shift-backspace": "editor::Cancel",
-      // "alt-enter": // Quick Question
-      // "ctrl-shift-enter": // Full File Context
-      // "ctrl-shift-k": // Toggle input focus (editor <> inline assist)
     },
   },
   {
@@ -73,13 +62,6 @@
     "bindings": {
       "ctrl-right": "editor::AcceptNextWordEditPrediction",
       "ctrl-down": "editor::AcceptNextLineEditPrediction",
-    },
-  },
-  {
-    "context": "Terminal",
-    "use_key_equivalents": true,
-    "bindings": {
-      "ctrl-k": "assistant::InlineAssist",
     },
   },
   {

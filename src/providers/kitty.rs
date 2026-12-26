@@ -13,13 +13,22 @@ use std::process::Command;
 use std::time::Duration;
 
 /// One entry per kitty version whose defaults we know, oldest first. Supporting a new kitty: add its file and a line.
-const REGISTRY: &[(&str, &str)] = &[(
-    "0.49.2",
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/data/kitty/0.49.2.toml"
-    )),
-)];
+const REGISTRY: &[(&str, &str)] = &[
+    (
+        "0.49.2",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/kitty/0.49.2.toml"
+        )),
+    ),
+    (
+        "0.51.1",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/kitty/0.51.1.toml"
+        )),
+    ),
+];
 
 const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -770,7 +779,7 @@ mod tests {
     }
 
     fn defaults() -> Pinned {
-        toml::from_str(REGISTRY[0].1).unwrap()
+        toml::from_str(REGISTRY.last().unwrap().1).unwrap()
     }
 
     fn find<'a>(s: &'a Sheet, key: &str) -> Vec<&'a Bind> {
@@ -790,8 +799,8 @@ mod tests {
     #[test]
     fn pinned_rows_all_parse() {
         let pinned = defaults();
-        assert_eq!(pinned.kitty_version, "0.49.2");
-        // kitty 0.49.2's definition.py: 134 `map(` entries, 54 of them macOS-only and one a documentation example
+        assert_eq!(pinned.kitty_version, "0.51.1");
+        // kitty 0.51.1's definition.py: 134 `map(` entries, 54 of them macOS-only and one a documentation example
         // (`add_to_default=False`): the 79 of types.py's default keymap.
         assert_eq!(pinned.map.len(), 134 - 54 - 1);
         let (sheet, left_out, _) = parse(&pinned.map, &[]);
@@ -1200,7 +1209,7 @@ mod tests {
             notes,
             [
                 "kitty isn't on PATH",
-                "kitty's version is unknown: using the defaults of 0.49.2"
+                "kitty's version is unknown: using the defaults of 0.51.1"
             ]
         );
         let (_, notes, _) = sheet_with(

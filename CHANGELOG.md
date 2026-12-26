@@ -5,6 +5,10 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Built-in defaults for the current versions of these programs. New keys: lazygit 0.69.0 (jump back and forward, a commit's message, the origin of a line, whole-file context and more; a key list in its config is now all of a command's keys), zathura 2026.12.22 (visual mode, paging the index), Zed 1.34.0 and Obsidian 1.16.2. Same keys, so no more version note: foot 1.29.0, kitty 0.51.1, Konsole 26.12.0, labwc 0.20.3, nano 9.4 and xfce4-terminal 1.2.1.
+
 ## [1.5.4] - 2026-12-26
 
 1.5.3 was tagged but never released: its release build failed before anything was published.

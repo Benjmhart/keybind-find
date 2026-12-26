@@ -35,6 +35,13 @@ const REGISTRY: &[(&str, &str)] = &[
             "/data/zathura/2026.10.23.toml"
         )),
     ),
+    (
+        "2026.12.22",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/zathura/2026.12.22.toml"
+        )),
+    ),
 ];
 
 const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
@@ -558,6 +565,7 @@ mod tests {
             ("0.5.2", "bccbe933c663a63ccd30adfea74869d2751fe4b8"),
             ("0.5.11", "9c9380e57d83eb3638348710965fc896f7f71709"),
             ("2026.10.23", "839f3192e96cc811033ebe500dab4ac11449d59d"),
+            ("2026.12.22", "50d1b266fd649be3f11d98a1e012b7747ff0a023"),
         ] {
             let text = REGISTRY.iter().find(|(r, _)| *r == v).unwrap().1;
             assert!(
@@ -584,6 +592,17 @@ mod tests {
                 assert!(keysym.parse::<Key>().is_ok(), "{v}: {keysym}");
             }
         }
+        // 2026.12.22 added visual mode.
+        let (s, _, _, _) = read("2026.12.22", &|_| None, false, Path::new("/nonexistent"));
+        assert_eq!(find(&s, "normal", "v"), ["visual default"]);
+        assert_eq!(find(&s, "normal", "g v"), ["visual_reselect"]);
+        assert_eq!(find(&s, "visual", "Escape"), ["visual_exit"]);
+        assert_eq!(find(&s, "visual", "q"), ["quit"]);
+        assert_eq!(
+            find(&s, "visual", "i shift+w"),
+            ["visual_select bigword-inner"]
+        );
+        assert_eq!(find(&s, "index", "ctrl+f"), ["navigate_index full-down"]);
         // As the source has them (2026.10.23: zathura/config.c config_load_default).
         let (s, _, _, _) = read("2026.10.23", &|_| None, false, Path::new("/nonexistent"));
         assert_eq!(find(&s, "normal", "shift+j"), ["navigate next"]);
@@ -640,8 +659,8 @@ mod tests {
         assert_eq!(
             pick("garbage"),
             (
-                "2026.10.23",
-                Some("zathura's version is unknown: using the defaults of 2026.10.23".into())
+                "2026.12.22",
+                Some("zathura's version is unknown: using the defaults of 2026.12.22".into())
             )
         );
         // Only the first line: girara's version below isn't zathura's.
@@ -920,7 +939,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             notes,
-            ["zathura's version is unknown: using the defaults of 2026.10.23"]
+            ["zathura's version is unknown: using the defaults of 2026.12.22"]
         );
         // A malformed pinned file: an error naming it.
         let err = sheet_with(
