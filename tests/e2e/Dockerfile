@@ -60,8 +60,8 @@ RUN pacman -S --noconfirm --needed qtile && pacman -Scc --noconfirm
 RUN pacman -U --noconfirm https://archive.archlinux.org/packages/z/zathura/zathura-2026.12.22-1-x86_64.pkg.tar.zst \
       https://archive.archlinux.org/packages/x/xfce4-terminal/xfce4-terminal-1.2.1-1-x86_64.pkg.tar.zst \
  && pacman -Scc --noconfirm
-# sway ships with cap_sys_nice, which a container's capability set doesn't allow: its exec fails with EPERM.
-RUN setcap -r /usr/bin/sway
+# sway and labwc ship with cap_sys_nice, which a container's capability set doesn't allow: their exec fails with EPERM.
+RUN setcap -r /usr/bin/sway && setcap -r /usr/bin/labwc
 # Programs that refuse to run as root (and a home that looks like a user's). The cache directories are created here
 # so the named volumes `run` mounts on them start out owned by this user.
 RUN useradd -m -s /bin/bash tester \
