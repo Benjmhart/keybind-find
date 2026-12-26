@@ -16,13 +16,22 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
 
-const REGISTRY: &[(&str, &str)] = &[(
-    "0.20.2",
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/data/labwc/0.20.2.toml"
-    )),
-)];
+const REGISTRY: &[(&str, &str)] = &[
+    (
+        "0.20.2",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/labwc/0.20.2.toml"
+        )),
+    ),
+    (
+        "0.20.3",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/labwc/0.20.3.toml"
+        )),
+    ),
+];
 
 /// The category of a file's keybind before any title comment, and of labwc's built-in keys.
 const CATEGORY: &str = "labwc";
@@ -630,7 +639,8 @@ mod tests {
     use std::path::Path;
 
     fn defaults() -> anyhow::Result<Vec<Key>> {
-        pin(REGISTRY[0].0, REGISTRY[0].1)
+        let (v, text) = REGISTRY.last().unwrap();
+        pin(v, text)
     }
 
     /// The sheet and left-out counts of an rc.xml text.
@@ -689,8 +699,14 @@ mod tests {
 
     #[test]
     fn pinned_defaults_load() {
-        assert_data("labwc", &format!("{}.toml", REGISTRY[0].0));
-        assert!(REGISTRY[0].1.contains("0.20.2") && REGISTRY[0].1.contains("97f28877"));
+        for ((v, text), commit) in REGISTRY.iter().zip(["97f28877", "e0a3970b"]) {
+            assert_data("labwc", &format!("{v}.toml"));
+            assert!(
+                text.contains(&format!("at tag {v} (commit {commit}")),
+                "{v}"
+            );
+            assert_eq!(pin(v, text).unwrap().len(), 16, "{v}");
+        }
         let keys = defaults().unwrap();
         assert_eq!(keys.len(), 16);
         let (sheet, left) = to_sheet(None, defaults).unwrap();
@@ -745,16 +761,16 @@ mod tests {
         assert!(notes.is_empty(), "{notes:?}");
         assert_eq!(keys_in(&sheet, DEFAULTS).len(), 16);
         let (_, notes, source) = run("echo 'labwc 0.21.0 (+xwayland) wlroots-0.21.0'");
-        assert_eq!(source, Some(pinned::source("0.20.2", Some("0.21.0"), true)));
+        assert_eq!(source, Some(pinned::source("0.20.3", Some("0.21.0"), true)));
         assert_eq!(
             notes,
-            ["labwc 0.21.0: using the defaults of 0.20.2; add data/labwc/0.21.0.toml"]
+            ["labwc 0.21.0: using the defaults of 0.20.3; add data/labwc/0.21.0.toml"]
         );
         let (sheet, notes, source) = run("exit 127");
-        assert_eq!(source, Some(pinned::source("0.20.2", None, true)));
+        assert_eq!(source, Some(pinned::source("0.20.3", None, true)));
         assert_eq!(
             notes,
-            ["labwc's version is unknown: using the defaults of 0.20.2"]
+            ["labwc's version is unknown: using the defaults of 0.20.3"]
         );
         assert_eq!(keys_in(&sheet, DEFAULTS).len(), 16);
     }

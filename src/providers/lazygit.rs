@@ -15,13 +15,22 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-const REGISTRY: &[(&str, &str)] = &[(
-    "0.66.2",
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/data/lazygit/0.66.2.toml"
-    )),
-)];
+const REGISTRY: &[(&str, &str)] = &[
+    (
+        "0.66.2",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/lazygit/0.66.2.toml"
+        )),
+    ),
+    (
+        "0.69.0",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/lazygit/0.69.0.toml"
+        )),
+    ),
+];
 
 const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
 const GIT_TIMEOUT: Duration = Duration::from_secs(1);
@@ -29,24 +38,25 @@ const GIT_TIMEOUT: Duration = Duration::from_secs(1);
 /// A config file bigger than this isn't read.
 const MAX_SIZE: u64 = 4 << 20;
 
-/// `MergeLegacyAltKeybindings` (pkg/config/user_config.go:851-867): each legacy field's keys are added to its main
-/// field's, all under `universal`.
-const ALT: &[(&str, &str)] = &[
-    ("quit", "quit-alt1"),
-    ("prevItem", "prevItem-alt"),
-    ("nextItem", "nextItem-alt"),
-    ("gotoTop", "gotoTop-alt"),
-    ("gotoBottom", "gotoBottom-alt"),
-    ("prevBlock", "prevBlock-alt"),
-    ("nextBlock", "nextBlock-alt"),
-    ("prevBlock", "prevBlock-alt2"),
-    ("nextBlock", "nextBlock-alt2"),
-    ("confirmInEditor", "confirmInEditor-alt"),
-    ("scrollUpMain", "scrollUpMain-alt1"),
-    ("scrollUpMain", "scrollUpMain-alt2"),
-    ("scrollDownMain", "scrollDownMain-alt1"),
-    ("scrollDownMain", "scrollDownMain-alt2"),
-    ("diffingMenu", "diffingMenu-alt"),
+/// The legacy fields, all under `universal`: the main field each one's keys are added to, and its default. Up to 0.68
+/// lazygit adds them after the defaults (`MergeLegacyAltKeybindings`, pkg/config/user_config.go:851-867 at v0.66.2);
+/// 0.69 dropped them and rewrites each file that has them (`migrate_alts`).
+const ALT: &[(&str, &str, &str)] = &[
+    ("quit", "quit-alt1", "<ctrl+c>"),
+    ("prevItem", "prevItem-alt", "k"),
+    ("nextItem", "nextItem-alt", "j"),
+    ("gotoTop", "gotoTop-alt", "<home>"),
+    ("gotoBottom", "gotoBottom-alt", "<end>"),
+    ("prevBlock", "prevBlock-alt", "h"),
+    ("nextBlock", "nextBlock-alt", "l"),
+    ("prevBlock", "prevBlock-alt2", "<backtab>"),
+    ("nextBlock", "nextBlock-alt2", "<tab>"),
+    ("confirmInEditor", "confirmInEditor-alt", "<ctrl+s>"),
+    ("scrollUpMain", "scrollUpMain-alt1", "K"),
+    ("scrollUpMain", "scrollUpMain-alt2", "<ctrl+u>"),
+    ("scrollDownMain", "scrollDownMain-alt1", "J"),
+    ("scrollDownMain", "scrollDownMain-alt2", "<ctrl+d>"),
+    ("diffingMenu", "diffingMenu-alt", "<ctrl+e>"),
 ];
 
 /// A list of key lists, read by lazygit but in no cheatsheet row: read and ignored.
@@ -428,7 +438,10 @@ fn merged(
             quit = q;
         }
         match user_fields(&text, defaults) {
-            Ok((set, unknown, refused)) => {
+            Ok((mut set, lists, unknown, refused)) => {
+                if !has_alts(defaults) {
+                    migrate_alts(&mut set, &lists, defaults);
+                }
                 if !unknown.is_empty() {
                     notes.push(format!(
                         "{p}: {} isn't a keybinding of lazygit {v}; ignored, as lazygit ignores it",
@@ -446,7 +459,7 @@ fn merged(
             Err(e) => notes.push(format!("{p}: {e:#}; its keybindings are ignored")),
         }
     }
-    for (main, alt) in ALT {
+    for (main, alt, _) in ALT {
         let extra = fields
             .get(&format!("universal.{alt}"))
             .cloned()
@@ -459,6 +472,45 @@ fn merged(
         }
     }
     (fields, quit)
+}
+
+/// Whether this version of lazygit has the legacy `-alt` fields.
+fn has_alts(defaults: &Fields) -> bool {
+    defaults.contains_key("universal.quit-alt1")
+}
+
+/// What lazygit 0.69 and later do to a file as they load it (`migrateLegacyAltKeybindings`, pkg/config/app_config.go
+/// at v0.69.0; lazygit writes it back, where it can): the `-alt` fields' keys go into the main one. A main field
+/// written as a list (`lists`) has every key the user wants; one written as a single key also gets the former default
+/// of each `-alt` field the file doesn't set.
+fn migrate_alts(set: &mut Vec<(String, Vec<String>)>, lists: &[String], defaults: &Fields) {
+    let mut file: Fields = std::mem::take(set).into_iter().collect();
+    let mains: std::collections::BTreeSet<_> = ALT.iter().map(|(main, ..)| main).collect();
+    for main in mains {
+        let name = format!("universal.{main}");
+        let alts: Vec<_> = ALT
+            .iter()
+            .filter(|(m, ..)| m == main)
+            .map(|(_, alt, default)| (file.remove(&format!("universal.{alt}")), default))
+            .collect();
+        let is_list = lists.contains(&name);
+        let own = file.get(&name);
+        if alts.iter().all(|(keys, _)| keys.is_none()) && (own.is_none() || is_list) {
+            continue;
+        }
+        // The former default of the main field alone: the first of the keys it has now.
+        let default = || defaults[&name].iter().take(1).cloned().collect();
+        let mut keys: Vec<String> = own.cloned().unwrap_or_else(default);
+        for (alt, default) in alts {
+            match alt {
+                Some(alt) => keys.extend(alt),
+                None if !is_list => keys.push(default.to_string()),
+                None => {}
+            }
+        }
+        file.insert(name, keys);
+    }
+    set.extend(file);
 }
 
 /// A yaml.v3 bool as a Go bool field takes it (decode.go:678-694 at v3.0.1, resolve.go:52); null is false.
@@ -478,14 +530,20 @@ fn yaml_bool(n: Node) -> Option<bool> {
     }
 }
 
-/// What a file sets: each field it names with its keys; also the sections and fields lazygit doesn't have, and the
+/// What a file sets: each field it names with its keys; also which of them are lists, the sections and fields lazygit doesn't have, and the
 /// labels lazygit refuses. An error refuses the whole file, as yaml.v3 does.
-type UserFields = (Vec<(String, Vec<String>)>, Vec<String>, Vec<String>);
+type UserFields = (
+    Vec<(String, Vec<String>)>,
+    Vec<String>,
+    Vec<String>,
+    Vec<String>,
+);
 
 fn user_fields(text: &[u8], defaults: &Fields) -> anyhow::Result<UserFields> {
-    let (mut set, mut unknown, mut refused) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut set, mut lists) = (Vec::new(), Vec::new());
+    let (mut unknown, mut refused) = (Vec::new(), Vec::new());
     let sections = match yaml_subset::keybinding_of(text)? {
-        None => return Ok((set, unknown, refused)),
+        None => return Ok((set, lists, unknown, refused)),
         // `keybinding:` left null: lazygit's migration walks into it and fails (computeMigratedConfig,
         // app_config.go:304-308).
         Some(Node::Null) => bail!("`keybinding` is empty (null), which lazygit refuses"),
@@ -509,9 +567,15 @@ fn user_fields(text: &[u8], defaults: &Fields) -> anyhow::Result<UserFields> {
             let name = format!("{prefix}{f}");
             // jumpToBlock (`[]Keybinding`, not on the sheet) is checked, not kept: a list whose items are key lists.
             let jump = name == JUMP_TO_BLOCK;
-            if !jump && !defaults.contains_key(&name) {
+            let legacy = !has_alts(defaults)
+                && section == "universal"
+                && ALT.iter().any(|(_, alt, _)| *alt == f);
+            if !jump && !legacy && !defaults.contains_key(&name) {
                 unknown.push(name);
                 continue;
+            }
+            if matches!(value, Node::Seq(_)) {
+                lists.push(name.clone());
             }
             let labels = match value {
                 Node::Scalar(s) if !jump => vec![s],
@@ -550,7 +614,7 @@ fn user_fields(text: &[u8], defaults: &Fields) -> anyhow::Result<UserFields> {
             }
         }
     }
-    Ok((set, unknown, refused))
+    Ok((set, lists, unknown, refused))
 }
 
 /// The sheet: each row's keys (its field's, or its own) under its panel, one bind per key, a key given twice once.
@@ -712,7 +776,7 @@ mod tests {
     }
 
     fn pin() -> Pinned {
-        toml::from_str(REGISTRY[0].1).unwrap()
+        toml::from_str(REGISTRY.last().unwrap().1).unwrap()
     }
 
     fn tmp(name: &str) -> PathBuf {
@@ -748,7 +812,7 @@ mod tests {
             .collect();
         let pin = pin();
         let mut notes = Vec::new();
-        let (fields, quit) = merged("0.66.2", &pin.defaults, &files, &mut notes);
+        let (fields, quit) = merged("0.69.0", &pin.defaults, &files, &mut notes);
         let (s, left_out) = rows(&pin.row, &fields, quit);
         (s, notes, left_out)
     }
@@ -780,16 +844,37 @@ mod tests {
 
     #[test]
     fn the_default_sheet_is_the_cheatsheet() {
-        let text = REGISTRY[0].1;
-        assert!(
-            text.contains(
-                "tag v0.66.2 (commit 63ab89fff478854deb4a35ef8902676b3cc5ca72), MIT licensed"
+        // Per version: its commit, cheatsheet rows, binds (every row's keys, less the two mouse rows) and panels.
+        for (v, commit, counts) in [
+            (
+                "0.66.2",
+                "63ab89fff478854deb4a35ef8902676b3cc5ca72",
+                (301, 317, 22),
             ),
+            (
+                "0.69.0",
+                "2edbc5edcdf0fe93cdb046454191a621ed71dcbb",
+                (342, 374, 23),
+            ),
+        ] {
+            is_the_cheatsheet(v, commit, counts);
+        }
+    }
+
+    fn is_the_cheatsheet(
+        v: &str,
+        commit: &str,
+        (n_rows, n_binds, n_panels): (usize, usize, usize),
+    ) {
+        let text = REGISTRY.iter().find(|(r, _)| *r == v).unwrap().1;
+        assert!(
+            text.contains(&format!("tag v{v} (commit {commit}), MIT licensed")),
             "{}",
             text.lines().nth(1).unwrap()
         );
         // The cheatsheet's rows, read here (not by the provider): section, keys less the macOS `(…)` hint, action.
-        let md = std::fs::read_to_string(fixtures().join("Keybindings_en.md")).unwrap();
+        let md =
+            std::fs::read_to_string(fixtures().join(format!("Keybindings_en-{v}.md"))).unwrap();
         let mut section = String::new();
         let mut want = Vec::new();
         let (mut row_count, mut left) = (0, 0);
@@ -818,15 +903,16 @@ mod tests {
             }
         }
         want.sort();
-        let pin = pin();
-        assert_eq!((row_count, pin.row.len()), (301, 301));
+        let pin: Pinned = toml::from_str(text).unwrap();
+        assert_eq!(row_count, n_rows);
         assert_eq!(pin.row.iter().filter(|r| r.keys.is_some()).count(), 3);
-        let (s, notes, left_out) = with_files("none", &[]);
+        let mut notes = Vec::new();
+        let (fields, quit) = merged(v, &pin.defaults, &[], &mut notes);
+        let (s, left_out) = rows(&pin.row, &fields, quit);
         assert!(notes.is_empty());
         assert_eq!(triples(&s), want);
-        // Pinned: every row's keys, less the two mouse rows.
-        assert_eq!((want.len(), left_out, left), (317, 2, 2));
-        assert_eq!(s.binds.len(), 22);
+        assert_eq!((want.len(), left_out, left), (n_binds, 2, 2));
+        assert_eq!(s.binds.len(), n_panels);
         let q = &s.binds["Global keybindings"]
             .iter()
             .find(|b| b.desc == "Quit")
@@ -869,7 +955,7 @@ mod tests {
                 .unwrap()
                 .2
                 .as_deref(),
-            Some("lazygit's version is unknown: using the defaults of 0.66.2")
+            Some("lazygit's version is unknown: using the defaults of 0.69.0")
         );
     }
 
@@ -929,6 +1015,41 @@ mod tests {
             &["keybinding:\n  universal:\n    nextItem: [<down>, j]\n"],
         );
         assert_eq!(keys(&s, "Main panel (merging)", "Next hunk"), ["Down", "j"]);
+        // 0.69 on: a list is every key, a single key gets the former `-alt` defaults, an `-alt` field is still read.
+        let quit = |name: &str, v: &str, yaml: &str| {
+            let f = tmp(name).join("config.yml");
+            std::fs::write(&f, format!("keybinding:\n  universal:\n{yaml}")).unwrap();
+            let text = REGISTRY.iter().find(|(r, _)| *r == v).unwrap().1;
+            let pin: Pinned = toml::from_str(text).unwrap();
+            let mut notes = Vec::new();
+            let (mut fields, _) = merged(v, &pin.defaults, &[(f, true)], &mut notes);
+            assert!(notes.is_empty(), "{notes:?}");
+            fields.remove("universal.quit").unwrap()
+        };
+        for (yaml, old, new) in [
+            ("    quit: [X]\n", vec!["X", "<ctrl+c>"], vec!["X"]),
+            (
+                "    quit: X\n",
+                vec!["X", "<ctrl+c>"],
+                vec!["X", "<ctrl+c>"],
+            ),
+            ("    quit-alt1: Y\n", vec!["q", "Y"], vec!["q", "Y"]),
+            (
+                "    quit: [X]\n    quit-alt1: Y\n",
+                vec!["X", "Y"],
+                vec!["X", "Y"],
+            ),
+            (
+                "    quit: X\n    quit-alt1: <disabled>\n",
+                vec!["X"],
+                vec!["X"],
+            ),
+            ("    quit: <disabled>\n", vec!["<ctrl+c>"], vec!["<ctrl+c>"]),
+            ("    quit: []\n", vec!["<ctrl+c>"], vec![]),
+        ] {
+            assert_eq!(quit("alts-old", "0.66.2", yaml), old, "{yaml}");
+            assert_eq!(quit("alts-new", "0.69.0", yaml), new, "{yaml}");
+        }
         // A field set in two files: the later wins.
         let (s, _, _) = with_files(
             "two",
@@ -965,7 +1086,7 @@ mod tests {
         );
         assert_eq!(notes.len(), 1, "{notes:?}");
         assert!(
-            notes[0].ends_with("0.yml: nosuch, universal.executeCustomCommand isn't a keybinding of lazygit 0.66.2; ignored, as lazygit ignores it"),
+            notes[0].ends_with("0.yml: nosuch, universal.executeCustomCommand isn't a keybinding of lazygit 0.69.0; ignored, as lazygit ignores it"),
             "{notes:?}"
         );
         assert_eq!(
@@ -1007,7 +1128,7 @@ mod tests {
         assert!(notes.is_empty(), "{notes:?}");
         let mut notes = Vec::new();
         let missing = [(PathBuf::from("/nonexistent-kbf/x.yml"), true)];
-        merged("0.66.2", &pin().defaults, &missing, &mut notes);
+        merged("0.69.0", &pin().defaults, &missing, &mut notes);
         assert_eq!(notes, ["/nonexistent-kbf/x.yml doesn't exist; skipped"]);
     }
 
@@ -1084,10 +1205,7 @@ mod tests {
             "keys",
             &["keybinding:\n  universal:\n    quit: [<m-q>, <c-c-x>, X]\n"],
         );
-        assert_eq!(
-            keys(&s, "Global keybindings", "Quit"),
-            ["shift+x", "ctrl+c"]
-        );
+        assert_eq!(keys(&s, "Global keybindings", "Quit"), ["shift+x"]);
         assert_eq!(left_out, 4);
         assert_eq!(notes.len(), 1, "{notes:?}");
         assert!(
@@ -1101,7 +1219,7 @@ mod tests {
             "twice",
             &["keybinding:\n  universal:\n    quit: [<c-r>, <ctrl+r>]\n"],
         );
-        assert_eq!(keys(&s, "Global keybindings", "Quit"), ["ctrl+r", "ctrl+c"]);
+        assert_eq!(keys(&s, "Global keybindings", "Quit"), ["ctrl+r"]);
     }
 
     /// An env with `vars` only.
@@ -1147,7 +1265,7 @@ mod tests {
         );
         let mut notes = Vec::new();
         let read = files(vec![("LG_CONFIG_FILE", list)], &[]);
-        merged("0.66.2", &pin().defaults, &read, &mut notes);
+        merged("0.69.0", &pin().defaults, &read, &mut notes);
         assert_eq!(
             notes,
             [format!(
@@ -1332,7 +1450,7 @@ mod tests {
         .unwrap();
         let files: Vec<(PathBuf, bool)> = files.into_iter().map(|f| (f, false)).collect();
         let mut notes = Vec::new();
-        let (fields, _) = merged("0.66.2", &pin().defaults, &files, &mut notes);
+        let (fields, _) = merged("0.69.0", &pin().defaults, &files, &mut notes);
         assert!(notes.is_empty(), "{notes:?}");
         assert_eq!(fields["universal.quit"], ["Z", "<ctrl+c>"]);
         // A bare repo: none.
@@ -1501,7 +1619,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             notes[0],
-            "lazygit's version is unknown: using the defaults of 0.66.2"
+            "lazygit's version is unknown: using the defaults of 0.69.0"
         );
         // lazygit missing or failing: an error.
         let empty = tmp("nobin");
@@ -1833,10 +1951,7 @@ mod tests {
             ],
         );
         assert!(notes.is_empty(), "{notes:?}");
-        assert_eq!(
-            keys(&s, "Global keybindings", "Quit"),
-            ["shift+x", "ctrl+c"]
-        );
+        assert_eq!(keys(&s, "Global keybindings", "Quit"), ["shift+x"]);
         // A label lazygit refuses in jumpToBlock: the refused-key note, the file's other keys as written.
         let (s, notes, _) = with_files(
             "jump-label",
@@ -1852,7 +1967,7 @@ mod tests {
         let f = dir.join("c.yml");
         std::fs::write(&f, b"keybinding:\n  universal:\n    quit: \xff\n").unwrap();
         let mut notes = Vec::new();
-        merged("0.66.2", &pin().defaults, &[(f, false)], &mut notes);
+        merged("0.69.0", &pin().defaults, &[(f, false)], &mut notes);
         assert!(notes[0].contains("not UTF-8"), "{notes:?}");
         let (s, notes, _) =
             with_files("bom", &["\u{feff}keybinding:\n  universal:\n    quit: X\n"]);
@@ -1870,7 +1985,7 @@ mod tests {
         std::fs::write(&big, vec![b'#'; (MAX_SIZE + 1) as usize]).unwrap();
         let mut notes = Vec::new();
         let files = [(big.clone(), false), (dir.clone(), false)];
-        merged("0.66.2", &pin().defaults, &files, &mut notes);
+        merged("0.69.0", &pin().defaults, &files, &mut notes);
         assert_eq!(
             notes,
             [

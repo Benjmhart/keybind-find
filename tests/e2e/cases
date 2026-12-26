@@ -48,7 +48,7 @@ assert sum(map(len, s["binds"].values())) > 0, "no binds"' "$OUT/defaults-source
     ds_why=""
     ds_v=$(lazygit --version | sed -n 's/.*version=\([^,]*\),.*/\1/p')
     ds_dump lazygit lazygit
-    ds_is lazygit "$(ds_src 0.66.2 "\"$ds_v\"" true false)"
+    ds_is lazygit "$(ds_src 0.69.0 "\"$ds_v\"" true false)"
     ds_tmp=$(mktemp -d)
     mkdir "$ds_tmp/old" "$ds_tmp/fail"
     printf '#!/bin/sh\necho "commit=e2e, build date=unknown, build source=e2e, version=0.60.0, os=linux, arch=amd64, git version=2.51.0"\n' >"$ds_tmp/old/lazygit"
@@ -60,7 +60,7 @@ assert sum(map(len, s["binds"].values())) > 0, "no binds"' "$OUT/defaults-source
       ds_why+="lazygit-old: no note; "
     # Each probe against the program's own report: the pin is the snapshot's version (konsole with no display).
     ds_dump konsole konsole -u DISPLAY -u WAYLAND_DISPLAY
-    for ds_p in "konsole 26.08.2" "mc 4.8.33" "ranger 1.9.4" "ncmpcpp 0.10.1" "lf 42"; do
+    for ds_p in "konsole 26.12.0" "mc 4.8.33" "ranger 1.9.4" "ncmpcpp 0.10.1" "lf 42"; do
       read -r ds_prog ds_pin <<<"$ds_p"
       [ "$ds_prog" = konsole ] || ds_dump "$ds_prog" "$ds_prog"
       ds_is "$ds_prog" "$(ds_src "$ds_pin" "\"$ds_pin\"" true false)"

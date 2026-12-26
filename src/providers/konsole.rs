@@ -1,4 +1,4 @@
-//! Konsole: its own shortcuts, Konsole 26.08.2's defaults pinned (`data/konsole/`) with what KXMLGUI applies on top:
+//! Konsole: its own shortcuts, Konsole 26.12.0's defaults pinned (`data/konsole/`) with what KXMLGUI applies on top:
 //! the user's `konsoleui.rc` and `sessionui.rc`, the shortcut scheme and the profile shortcuts of `konsolerc`. Shown
 //! when a Konsole window has focus. The one program run is `konsole --version` (with Qt's offscreen platform, so it
 //! needs no display), for the installed version; the rest is files.
@@ -15,10 +15,10 @@ type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 const PINNED: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/data/konsole/26.08.2.toml"
+    "/data/konsole/26.12.0.toml"
 ));
 /// `PINNED`'s version.
-const VERSION: &str = "26.08.2";
+const VERSION: &str = "26.12.0";
 
 /// The KXMLGUI files Konsole's two clients read: `MainWindow` (gui `konsole`) and `SessionController` (gui `session`),
 /// both under component `konsole` (Konsole `src/MainWindow.cpp:154`, `src/session/SessionController.cpp:147`).
@@ -72,7 +72,7 @@ fn pick(setup: impl Fn(&mut Command)) -> anyhow::Result<(Option<String>, Source)
     pinned::probe("konsole", VERSION, cmd, setup, version_of)
 }
 
-/// `konsole 26.08.2` (Qt's `showVersion`: the application's name and version) → `26.08.2`.
+/// `konsole 26.12.0` (Qt's `showVersion`: the application's name and version) → `26.12.0`.
 fn version_of(text: &str) -> Option<String> {
     pinned::version_after(text.lines().next(), "konsole ")
 }
@@ -555,13 +555,13 @@ mod tests {
     #[test]
     fn the_version() {
         pinned::assert_data("konsole", &format!("{VERSION}.toml"));
-        assert_eq!(version_of("konsole 26.08.2\n").as_deref(), Some("26.08.2"));
+        assert_eq!(version_of("konsole 26.12.0\n").as_deref(), Some("26.12.0"));
         for junk in [
             "",
             "garbage",
             "konsole",
-            "konsole 26.08.2\x1b[0m",
-            "Konsole 26.08.2",
+            "konsole 26.12.0\x1b[0m",
+            "Konsole 26.12.0",
         ] {
             assert_eq!(version_of(junk), None, "{junk:?}");
         }
@@ -575,18 +575,18 @@ mod tests {
         // The offscreen platform reaches it.
         let bin = pinned::fake_bin(
             "konsole",
-            "[ \"$*|$LC_ALL|$QT_QPA_PLATFORM\" = '--version|C|offscreen' ] || exit 9; echo 'konsole 26.08.2'",
+            "[ \"$*|$LC_ALL|$QT_QPA_PLATFORM\" = '--version|C|offscreen' ] || exit 9; echo 'konsole 26.12.0'",
         );
         assert_eq!(
             pick(pinned::path_of(&bin)).unwrap(),
-            (None, src(Some("26.08.2"), false))
+            (None, src(Some("26.12.0"), false))
         );
         let bin = pinned::fake_bin("konsole", "echo 'konsole 25.04.3'");
         assert_eq!(
             pick(pinned::path_of(&bin)).unwrap(),
             (
                 Some(
-                    "konsole 25.04.3: using the defaults of 26.08.2; add data/konsole/25.04.3.toml"
+                    "konsole 25.04.3: using the defaults of 26.12.0; add data/konsole/25.04.3.toml"
                         .into()
                 ),
                 src(Some("25.04.3"), true)
@@ -594,12 +594,12 @@ mod tests {
         );
         // No konsole, or one that fails: unknown.
         let none = crate::test_tmp().join("kbf-konsole-none");
-        let fails = pinned::fake_bin("konsole", "echo 'konsole 26.08.2'; exit 1");
+        let fails = pinned::fake_bin("konsole", "echo 'konsole 26.12.0'; exit 1");
         for dir in [none.as_path(), &fails] {
             assert_eq!(
                 pick(pinned::path_of(dir)).unwrap(),
                 (
-                    Some("konsole's version is unknown: using the defaults of 26.08.2".into()),
+                    Some("konsole's version is unknown: using the defaults of 26.12.0".into()),
                     src(None, true)
                 )
             );
@@ -644,10 +644,10 @@ mod tests {
     #[test]
     fn pinned_defaults() {
         for s in [
-            "tag v26.08.2 (commit c21993d0b73b6fe5d4c52da50b25370b40389e4e)",
+            "tag v26.12.0 (commit 205ade03edd5ae3a404708b8fa355753daaf5301)",
             "GPL-2.0-or-later",
-            "kconfig tag v6.31.0",
-            "kxmlgui tag v6.31.0",
+            "kconfig tag v6.33.0",
+            "kxmlgui tag v6.33.0",
             "plugins' action names (quickcommands-*, sshmanager-*) are made up",
             "src/session/SessionController.cpp",
             "default.keytab",

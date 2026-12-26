@@ -1,19 +1,19 @@
-# Obsidian 1.14.5's default hotkeys on Linux (the non-macOS branch where a command has two).
-# Release asset: obsidian-1.14.5.asar.gz from github.com/obsidianmd/obsidian-releases, tag v1.14.5,
-# SHA-256 20544378d99335bd54f4f03d9bb4b8ba8e4dc68ac4b5072eed81cde53d33503b.
+# Obsidian 1.16.2's default hotkeys on Linux (the non-macOS branch where a command has two).
+# Release asset: obsidian-1.16.2.asar.gz from github.com/obsidianmd/obsidian-releases, tag v1.16.2,
+# SHA-256 f0e41f71c74476dee38cd2f10cdf9b69b27e2c2482885007acd9cb8f749aa7f0.
 # Made by a script kept out of this repo that reads the asar without running it: each
 # `addCommand({id, name, hotkeys})` in app.js that has a default hotkey (the goto-tab loop expanded), its
 # name from the English strings in i18n.js. Only ids, English names and keys are taken.
-obsidian_version = "1.14.5"
+obsidian_version = "1.16.2"
 
 [[command]]
 id = "editor:open-search"
-name = "Search current file"
+name = "Find in view"
 hotkeys = [{ modifiers = ["Mod"], key = "F" }]
 
 [[command]]
 id = "editor:open-search-replace"
-name = "Search & replace in current file"
+name = "Find and replace in note"
 hotkeys = [{ modifiers = ["Mod"], key = "H" }]
 
 [[command]]
@@ -170,6 +170,11 @@ hotkeys = [{ modifiers = ["Mod"], key = "P" }]
 id = "switcher:open"
 name = "Open quick switcher"
 hotkeys = [{ modifiers = ["Mod"], key = "O" }]
+
+[[command]]
+id = "switcher:search-file-menu"
+name = "Search current file menu"
+hotkeys = [{ modifiers = ["Mod", "Shift"], key = "\\" }]
 
 [[command]]
 id = "app:go-back"

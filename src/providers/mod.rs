@@ -138,7 +138,7 @@ pub const KNOWN: &[&str] = &[
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
 /// no version probe.
-const ZED_DEFAULTS: &str = "1.25.3";
+const ZED_DEFAULTS: &str = "1.34.0";
 const ALACRITTY_DEFAULTS: &str = "0.17.0";
 
 /// The sheet of provider `name`, and where its keys came from when they include built-in defaults.
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(source, Some(Source::unchecked("0.17.0")));
         assert_eq!(
             sheet("zed", &ctx).ok().map(|(_, s)| s),
-            Some(Some(Source::unchecked("1.25.3")))
+            Some(Some(Source::unchecked("1.34.0")))
         );
         assert_eq!(sheet("sheets", &ctx).unwrap().0.provider, "sheets");
         // kitty falls back to its pinned defaults with no kitty installed.

@@ -1,4 +1,4 @@
-// Zed's assets/keymaps/vim.json at tag v1.25.3 (commit 8dd255c3eafb5231056fe4e6f601cedd011f1c93), GPL-3.0-or-later
+// Zed's assets/keymaps/vim.json at tag v1.34.0 (commit 26894dd00047bf8ee8eeed0bfb555ea347054986), GPL-3.0-or-later
 // (the licence of crates/assets, which embeds assets/), read by keybind-find's zed provider. Unchanged below this header.
 [
   {
@@ -91,6 +91,8 @@
       "ctrl-y": "vim::LineUp",
       // "g" commands
       "g shift-r": "vim::PushReplaceWithRegister",
+      // Neovim "g r" global defaults. See https://neovim.io/doc/user/lsp/#gra.
+      "g r t": "editor::GoToTypeDefinition",
       "g r n": "editor::Rename",
       "g r r": "editor::FindAllReferences",
       "g r i": "editor::GoToImplementation",
@@ -328,6 +330,9 @@
       "g ?": "vim::ConvertToRot13",
       // "g ?": "vim::ConvertToRot47",
       "\"": "vim::PushRegister",
+      // visual mode tree-sitter related commands. See https://neovim.io/doc/user/treesitter/#v_%5Dn.
+      "] n": "vim::SelectNextSyntaxNode",
+      "[ n": "vim::SelectPreviousSyntaxNode",
     },
   },
   {
@@ -361,7 +366,6 @@
       "escape": "vim::NormalBefore",
       "ctrl-x": null,
       "ctrl-x ctrl-o": "editor::ShowCompletions",
-      "ctrl-x ctrl-a": "assistant::InlineAssist", // zed specific
       "ctrl-x ctrl-c": "editor::ShowEditPrediction", // zed specific
       "ctrl-x ctrl-l": "editor::ToggleCodeActions", // zed specific
       "ctrl-x ctrl-z": "editor::Cancel",
@@ -476,7 +480,7 @@
       "shift-g": "vim::HelixGotoLine",
 
       // Changes
-      "shift-r": "editor::Paste",
+      "shift-r": "vim::HelixReplaceWithYanked",
       "`": "vim::ConvertToLowerCase",
       "alt-`": "vim::ConvertToUpperCase",
       "insert": "vim::InsertBefore", // not a helix default
@@ -1009,6 +1013,20 @@
       "space w l": "workspace::ActivatePaneRight",
       "space w q": "pane::CloseActiveItem",
     },
+  },
+  {
+    "context": "Editor && DebuggerHover && VimControl && (vim_mode == normal || vim_mode == helix_normal)",
+    "bindings": {
+      "escape": "editor::Cancel",
+      "h": "editor::DebuggerHoverCollapseSelected",
+      "j": "editor::DebuggerHoverSelectNext",
+      "k": "editor::DebuggerHoverSelectPrevious",
+      "l": "editor::DebuggerHoverExpandSelected",
+      "left": "editor::DebuggerHoverCollapseSelected",
+      "down": "editor::DebuggerHoverSelectNext",
+      "up": "editor::DebuggerHoverSelectPrevious",
+      "right": "editor::DebuggerHoverExpandSelected"
+    }
   },
   {
     // netrw compatibility

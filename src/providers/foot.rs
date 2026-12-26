@@ -11,13 +11,22 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-const REGISTRY: &[(&str, &str)] = &[(
-    "1.28.0",
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/data/foot/1.28.0.toml"
-    )),
-)];
+const REGISTRY: &[(&str, &str)] = &[
+    (
+        "1.28.0",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/foot/1.28.0.toml"
+        )),
+    ),
+    (
+        "1.29.0",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/foot/1.29.0.toml"
+        )),
+    ),
+];
 
 const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -569,7 +578,7 @@ mod tests {
     }
 
     fn pinned() -> Pinned {
-        toml::from_str(REGISTRY[0].1).unwrap()
+        toml::from_str(REGISTRY.last().unwrap().1).unwrap()
     }
 
     fn rows<'a>(s: &'a Sheet, category: &str) -> Vec<(&'a str, &'a str)> {
@@ -766,7 +775,7 @@ mod tests {
         assert!(keys(&s, "foot", "fullscreen").is_empty());
         assert_eq!(notes.len(), 4, "{notes:?}");
         assert!(notes[0].ends_with(
-            "foot.ini: [key-binding] isn't a foot 1.28.0 section; its lines aren't read"
+            "foot.ini: [key-binding] isn't a foot 1.29.0 section; its lines aren't read"
         ));
         assert!(notes[1].ends_with(
             "foot.ini: [key-bindings: a malformed section header; its lines aren't read"
@@ -990,15 +999,15 @@ mod tests {
         };
         // No foot.ini anywhere, the machine's /etc/xdg included.
         let none = |k: &str| (k == "XDG_CONFIG_DIRS").then(|| "/nonexistent".to_string());
-        let bin = fake("exact", "foot version: 1.28.0 +pgo +ime");
+        let bin = fake("exact", "foot version: 1.29.0 +pgo +ime");
         let (s, notes, source) = sheet_with(REGISTRY, path(&bin), &none).unwrap();
         let _ = std::fs::remove_dir_all(&bin);
         assert!(notes.is_empty(), "{notes:?}");
         assert_eq!(
             source,
             Source {
-                defaults: "1.28.0".into(),
-                installed: Some("1.28.0".into()),
+                defaults: "1.29.0".into(),
+                installed: Some("1.29.0".into()),
                 checked: true,
                 mismatch: false
             }
@@ -1009,7 +1018,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&bin);
         assert_eq!(
             notes,
-            ["foot 1.29.1: using the defaults of 1.28.0; add data/foot/1.29.1.toml"]
+            ["foot 1.29.1: using the defaults of 1.29.0; add data/foot/1.29.1.toml"]
         );
         // No foot: the newest defaults, the user's file, and the note.
         let missing = crate::test_tmp().join(format!("kbf-foot-none-{}", std::process::id()));
@@ -1024,7 +1033,7 @@ mod tests {
         assert_eq!(keys(&s, "search", "cancel"), ["Escape"]);
         assert_eq!(
             notes[0],
-            "foot's version is unknown: using the defaults of 1.28.0"
+            "foot's version is unknown: using the defaults of 1.29.0"
         );
         assert_eq!(keys(&s, "foot", "clipboard-copy"), ["ctrl+alt+c"]);
     }

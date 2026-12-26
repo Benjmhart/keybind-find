@@ -1,5 +1,5 @@
-# lazygit docs/Config.md lines 687-872 (the default keybinding: block) at tag v0.66.2
-# (commit 63ab89fff478854deb4a35ef8902676b3cc5ca72), byte-for-byte below this header. MIT licensed: Copyright (c) 2018 Jesse Duffield.
+# lazygit docs/Config.md lines 744-936 (the default keybinding: block) at tag v0.69.0
+# (commit 2edbc5edcdf0fe93cdb046454191a621ed71dcbb), byte-for-byte below this header. MIT licensed: Copyright (c) 2018 Jesse Duffield.
 keybinding:
   universal:
     quit: [q, <ctrl+c>]
@@ -28,6 +28,8 @@ keybinding:
       - "5"
     focusMainView: "0"
     jumpToFile: <ctrl+g>
+    jumpBack: [<alt+left>, <alt+b>]
+    jumpForward: [<alt+right>, <alt+f>]
     nextMatch: "n"
     prevMatch: "N"
     startSearch: /
@@ -86,10 +88,12 @@ keybinding:
     toggleWhitespaceInDiffView: <ctrl+w>
     increaseContextInDiffView: '}'
     decreaseContextInDiffView: '{'
+    toggleWholeFileInDiffView: '&'
     increaseRenameSimilarityThreshold: )
     decreaseRenameSimilarityThreshold: (
     openDiffTool: <ctrl+t>
     editConfig: <alt+shift+c>
+    showCommitMessage: u
   status:
     checkForUpdate: u
     recentRepos: <enter>
@@ -135,6 +139,7 @@ keybinding:
     fetchRemote: f
     addForkRemote: F
     sortOrder: s
+    toggleShowInGraph: e
   commits:
     squashDown: s
     renameCommit: r
@@ -180,6 +185,8 @@ keybinding:
     toggleSelectHunk: a
     pickBothHunks: b
     editSelectHunk: E
+    showOriginOfLine: <enter>
+    findMatchingDiffLine: M
   submodules:
     init: i
     update: u

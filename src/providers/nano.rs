@@ -25,6 +25,10 @@ const REGISTRY: &[(&str, &str)] = &[
         "9.2",
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/nano/9.2.toml")),
     ),
+    (
+        "9.4",
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/nano/9.4.toml")),
+    ),
 ];
 
 const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
@@ -529,12 +533,12 @@ mod tests {
         // 8.0-8.3 keep nano 8's keys: 8.4, not 7.2.
         assert_eq!(pick(Some("8.1")).0, "8.4");
         let (v, _, note, _) = pick(Some("10.0"));
-        assert_eq!(v, "9.2");
+        assert_eq!(v, "9.4");
         assert!(note.unwrap().contains("add data/nano/10.0.toml"));
         assert_eq!(pick(Some("7.0")).0, "7.2");
         assert_eq!(pick(Some("5.4")).0, "7.2");
         let (v, _, note, _) = pick(None);
-        assert_eq!(v, "9.2");
+        assert_eq!(v, "9.4");
         assert!(note.unwrap().contains("unknown"));
         assert!(select(&[], Some("8.4")).is_none());
         assert_eq!(

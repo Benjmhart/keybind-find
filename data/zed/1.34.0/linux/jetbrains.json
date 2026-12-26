@@ -1,4 +1,4 @@
-// Zed's assets/keymaps/linux/jetbrains.json at tag v1.25.3 (commit 8dd255c3eafb5231056fe4e6f601cedd011f1c93), GPL-3.0-or-later
+// Zed's assets/keymaps/linux/jetbrains.json at tag v1.34.0 (commit 26894dd00047bf8ee8eeed0bfb555ea347054986), GPL-3.0-or-later
 // (the licence of crates/assets, which embeds assets/), read by keybind-find's zed provider. Unchanged below this header.
 [
   {
@@ -84,7 +84,6 @@
       "ctrl-space": "editor::ShowCompletions",
       "ctrl-q": "editor::Hover",
       "ctrl-p": "editor::ShowSignatureHelp",
-      "ctrl-\\": "assistant::InlineAssist",
       "ctrl-alt-h": "call_hierarchy::ShowIncomingCalls",
     },
   },
@@ -125,7 +124,7 @@
       "shift-f10": "task::Spawn",
       "ctrl-f5": "task::Rerun",
       "ctrl-e": "file_finder::Toggle",
-      "ctrl-k": "git_panel::ToggleFocus", // bug: This should also focus commit editor
+      "ctrl-k": "git_panel::FocusEditor",
       "ctrl-shift-n": "file_finder::Toggle",
       "ctrl-alt-n": "file_finder::Toggle",
       "ctrl-n": "project_symbols::Toggle",
@@ -212,6 +211,12 @@
     "context": "Dock || Workspace || OutlinePanel || ProjectPanel || CollabPanel",
     "bindings": {
       "escape": "editor::ToggleFocus",
+    },
+  },
+  {
+    // No context: the `"shift-escape": null` above has none either, so a binding with a context
+    // loses to it whenever a child of that context is focused.
+    "bindings": {
       "shift-escape": "workspace::CloseActiveDock",
     },
   },

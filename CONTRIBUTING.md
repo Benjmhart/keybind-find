@@ -64,7 +64,8 @@ the user's config) are good models.
 5. **Defaults the program doesn't print:** if the program's built-in keys can only be read from its source, pin them
    per version in `data/<name>/<version>.toml`, as [`data/herdr/`](data/herdr/) and [`data/vimium/`](data/vimium/)
    do, and build them in with `include_str!` in a registry (`REGISTRY` in `herdr.rs`). Say in the file which source
-   file and version they came from.
+   file and version they came from. `sh ci/outdated-defaults.sh` lists the programs whose newest file is older than
+   Arch's package.
 6. **Tests:** put real config or output from the program in `tests/fixtures/<name>/` (or one file,
    `tests/fixtures/<name>.<ext>`) and test the parser against it
    in a `#[cfg(test)] mod tests` at the bottom of the module, as the other providers do. Parser tests must pass on a machine

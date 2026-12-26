@@ -700,7 +700,7 @@ elif [ -n "$labwc_wanted" ]; then
 fi
 
 # --- Hyprland: nested in a headless labwc that renders on the GPU ----------------------------------------------------
-# Hyprland 0.57.0 (aquamarine 0.15.1) has no software renderer and no headless start: its buffers come only from a DRM
+# Hyprland 0.57.2 (aquamarine 0.16.0) has no software renderer and no headless start: its buffers come only from a DRM
 # node. So it needs the host's GPU render node (tests/e2e/run passes it in when there is one; without one the phase is
 # skipped with a row saying so, which fails the run only when the phase or its cases were named; so is a node labwc
 # can't render on), and it needs a parent
