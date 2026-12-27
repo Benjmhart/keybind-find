@@ -2832,6 +2832,22 @@ mod tests {
             p,
             ["xmonad", "espanso", "alacritty", "screen", "nvim", "sheets"]
         );
+        // Claude Code likewise.
+        write("310/comm", b"claude\n");
+        let mut p = screen();
+        assert!(add_nested(&mut p, fake, &dir).is_empty());
+        assert_eq!(
+            p,
+            [
+                "xmonad",
+                "espanso",
+                "alacritty",
+                "screen",
+                "claude",
+                "sheets"
+            ]
+        );
+        write("310/comm", b"nvim\n");
         calls.borrow_mut().clear();
         let nvim = screen_window_program(fake, &dir);
         window.set("0 (bash)");

@@ -34,8 +34,16 @@ const NO_EFFECT: [&str; 3] = [
     "permission:toggleDebug",
 ];
 
-/// Keys Claude Code never lets a binding take: it receives the last three as Enter, Escape and Tab.
-const RESERVED: [&str; 5] = ["ctrl+c", "ctrl+d", "ctrl+m", "ctrl+bracketleft", "ctrl+i"];
+/// Keys Claude Code never lets a binding take: it receives the last four as Enter, Escape, Tab and
+/// Backspace.
+const RESERVED: [&str; 6] = [
+    "ctrl+c",
+    "ctrl+d",
+    "ctrl+m",
+    "ctrl+bracketleft",
+    "ctrl+i",
+    "ctrl+h",
+];
 
 #[derive(Deserialize)]
 struct Pinned {
@@ -158,6 +166,7 @@ fn parse(
         }
     }
     let mut notes = Vec::new();
+    // One entry of the wrong type and Claude Code reads none of the file (checked in 2.1.358), so neither does this.
     let config: Config = match config.map(serde_json::from_str) {
         Some(Ok(c)) => c,
         Some(Err(e)) => {
@@ -180,27 +189,30 @@ fn parse(
                 left_out.push(format!("key {key:?}"));
                 continue;
             };
-            // A mod's own actions, and those without effect, still take the key.
-            let unlisted = action.as_deref().is_some_and(|a| {
-                a.starts_with("pane:") || a.starts_with("abovePrompt:") || NO_EFFECT.contains(&a)
-            });
-            if let Some(a) = action
-                .as_deref()
-                .filter(|a| !unlisted && describe(&pinned, &block.context, a).is_none())
-            {
+            let known = |a: &str| match pinned.action(&block.context, a) {
+                Some(action) => has(action),
+                // A mod's own actions, and those without effect: not listed, but they take the key.
+                None => {
+                    describe(&pinned, &block.context, a).is_some()
+                        || a.starts_with("pane:")
+                        || a.starts_with("abovePrompt:")
+                        || NO_EFFECT.contains(&a)
+                }
+            };
+            if let Some(a) = action.as_deref().filter(|a| !known(a)) {
                 left_out.push(format!("action {a:?}"));
                 continue;
             }
             // A key does one thing per context; the action's other keys stay (checked in 2.1.358).
             list.retain(|(k, _)| *k != key);
-            if let Some(a) = action.as_ref().filter(|_| !unlisted) {
+            if let Some(a) = action {
                 list.push((key, a.clone()));
             }
         }
     }
     if !left_out.is_empty() {
         notes.push(format!(
-            "leaving out keybindings.json entries keybind-find doesn't know or Claude Code can't bind: {}",
+            "leaving out keybindings.json entries keybind-find doesn't know or this Claude Code can't bind: {}",
             left_out.join(", ")
         ));
     }
@@ -209,27 +221,42 @@ fn parse(
         provider: "claude".into(),
         binds: BTreeMap::new(),
     };
+    // At the prompt, a key that starts a chord waits for the chord's next key instead of running (checked in 2.1.358).
+    let starts_chord = |key: &str| {
+        PROMPT
+            .iter()
+            .filter_map(|c| keys.get(c))
+            .flatten()
+            .any(|(k, _)| {
+                k.strip_prefix(key)
+                    .is_some_and(|rest| rest.starts_with(' '))
+            })
+    };
+    let bound = |context: &str, key: &str| {
+        keys.get(context)
+            .is_some_and(|l| l.iter().any(|(k, _)| k == key))
+    };
     // A binding at the prompt takes its key before the text field does.
     let fixed: Vec<Bind> = pinned
         .fixed
         .iter()
         .filter_map(|f| {
             let key = notation(&f.key)?;
-            let taken = PROMPT.iter().any(|c| {
-                keys.get(c)
-                    .is_some_and(|l| l.iter().any(|(k, _)| *k == key))
-            });
+            let taken = starts_chord(&key) || PROMPT.iter().any(|c| bound(c, &key));
             (!taken).then(|| bind(key, f.desc.clone(), "", BTreeMap::new()))
         })
         .collect();
     sheet.binds.insert("Fixed".into(), fixed);
-    for (context, list) in keys {
+    for (&context, list) in &keys {
         let when = when(context)?;
         let binds: Vec<Bind> = list
-            .into_iter()
+            .iter()
+            // `Global` beats `Chat` on the same key, whichever the user set (checked in 2.1.358).
+            .filter(|(key, _)| !(context == "Chat" && bound("Global", key)))
+            .filter(|(key, _)| !(PROMPT.contains(&context) && starts_chord(key)))
             .filter_map(|(key, action)| {
-                let desc = describe(&pinned, context, &action)?;
-                Some(bind(key, desc, &action, when.clone()))
+                let desc = describe(&pinned, context, action)?;
+                Some(bind(key.clone(), desc, action, when.clone()))
             })
             .collect();
         if !binds.is_empty() {
@@ -250,15 +277,20 @@ fn bind(key: String, desc: String, action: &str, when: BTreeMap<Name, Values>) -
     }
 }
 
-/// `action`'s description: its own context's, else any context's (`select:accept` bound in `MessageSelector`);
-/// `command:<name>` runs `/<name>`. `None` for an action keybind-find doesn't know.
+impl Pinned {
+    /// `action` in its own context, else in any (`select:accept` bound in `MessageSelector`).
+    fn action(&self, context: &str, action: &str) -> Option<&Action> {
+        let own = self.contexts.get(context).and_then(|c| c.get(action));
+        own.or_else(|| self.contexts.values().find_map(|c| c.get(action)))
+    }
+}
+
+/// `action`'s description; `command:<name>` runs `/<name>`. `None` for an action keybind-find doesn't know.
 fn describe(pinned: &Pinned, context: &str, action: &str) -> Option<String> {
     if let Some(name) = action.strip_prefix("command:").filter(|n| !n.is_empty()) {
         return Some(format!("Run /{name}"));
     }
-    let own = pinned.contexts.get(context).and_then(|c| c.get(action));
-    own.or_else(|| pinned.contexts.values().find_map(|c| c.get(action)))
-        .map(|a| a.desc.clone())
+    pinned.action(context, action).map(|a| a.desc.clone())
 }
 
 /// `[claude_context=history_search]` for a context other than the prompt's.
@@ -434,6 +466,46 @@ mod tests {
         let (sheet, notes, _) = parse(Some("{"), None).unwrap();
         assert_eq!(find(&sheet, "Chat", "chat:submit"), ["Return"]);
         assert!(notes[0].contains("showing the default keys"), "{notes:?}");
+        // As Claude Code does, for one entry of the wrong type too.
+        let typo =
+            r#"{"bindings": [{"context": "Chat", "bindings": {"ctrl+q": "chat:stash", "f": 5}}]}"#;
+        let (sheet, notes, _) = parse(Some(typo), None).unwrap();
+        assert_eq!(find(&sheet, "Chat", "chat:stash"), ["ctrl+s"]);
+        assert!(notes[0].contains("showing the default keys"), "{notes:?}");
+    }
+
+    #[test]
+    fn only_keys_that_run_at_the_prompt_are_listed() {
+        let config = r#"{"bindings": [
+            {"context": "Chat", "bindings": {
+                "ctrl+o": "chat:stash", "ctrl+a": "pane:next", "ctrl+k ctrl+s": "chat:stash",
+                "ctrl+g ctrl+t": "chat:stash", "ctrl+h": "chat:undo"}},
+            {"context": "Global", "bindings": {"ctrl+l": "app:redraw"}},
+            {"context": "DiffDialog", "bindings": {"v": "diff:viewDetails"}}
+        ]}"#;
+        let (sheet, notes, _) = parse(Some(config), Some("2.1.358")).unwrap();
+        // `Global` wins a key both bind.
+        assert_eq!(find(&sheet, "Global", "app:toggleTranscript"), ["ctrl+o"]);
+        assert!(find(&sheet, "Chat", "chat:clearInput").is_empty());
+        assert_eq!(
+            find(&sheet, "Chat", "chat:stash"),
+            ["ctrl+s", "ctrl+g ctrl+t", "ctrl+k ctrl+s"]
+        );
+        // A chord's first key does nothing alone.
+        assert_eq!(
+            find(&sheet, "Chat", "chat:externalEditor"),
+            ["ctrl+x ctrl+e"]
+        );
+        // Nor does a fixed key that starts a chord, or that an action not listed took.
+        let fixed: Vec<&str> = sheet.binds["Fixed"]
+            .iter()
+            .map(|b| b.key.as_str())
+            .collect();
+        assert!(!fixed.contains(&"ctrl+k") && !fixed.contains(&"ctrl+a"));
+        assert!(fixed.contains(&"ctrl+e"));
+        assert_eq!(find(&sheet, "DiffDialog", "diff:viewDetails"), ["v"]);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].ends_with(r#": key "ctrl+h""#), "{notes:?}");
     }
 
     #[test]
@@ -442,6 +514,19 @@ mod tests {
         assert!(find(&old, "Chat", "chat:sendNow").is_empty());
         assert_eq!(find(&old, "Chat", "chat:queueSubmit"), ["ctrl+x Return"]);
         assert!(!source.mismatch);
+        // Nor can its keybindings.json bind them: the key keeps its default.
+        let config = r#"{"bindings": [{"context": "Chat", "bindings":
+            {"ctrl+s": "chat:sendNow", "ctrl+q": "abovePrompt:toggle"}}]}"#;
+        let (old, notes, _) = parse(Some(config), Some("2.1.250")).unwrap();
+        assert_eq!(find(&old, "Chat", "chat:stash"), ["ctrl+s"]);
+        assert!(find(&old, "Chat", "abovePrompt:toggle").is_empty());
+        assert!(notes[0].contains("chat:sendNow") && notes[0].contains("abovePrompt:toggle"));
+        let (new, notes, _) = parse(Some(config), Some("2.1.358")).unwrap();
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(
+            find(&new, "Chat", "abovePrompt:toggle"),
+            ["ctrl+x ctrl+a", "ctrl+q"]
+        );
         let (unknown, _, source) = parse(None, None).unwrap();
         assert_eq!(find(&unknown, "Chat", "chat:sendNow").len(), 2);
         assert!(source.mismatch);

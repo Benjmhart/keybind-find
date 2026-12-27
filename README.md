@@ -709,7 +709,9 @@ Claude Code can't print its keys, so the defaults are those its [documentation](
 gave for 2.1.358, less the actions it says need a newer version than the session runs. Your `keybindings.json` goes on
 top, from `$CLAUDE_CONFIG_DIR` (the session's own) or `~/.claude`: a key you bind leaves the action it had in that
 context, and `null` unbinds it; an action's other keys stay. An entry with an unknown context, action or key, or a key
-Claude Code won't rebind (ctrl+c, ctrl+d, ctrl+m, ctrl+[, ctrl+i), is left out and named in one line.
+Claude Code won't rebind (ctrl+c, ctrl+d, ctrl+m, ctrl+[, ctrl+i, ctrl+h), or an action newer than the session, is left out
+and named in one line; if Claude Code can't read the file at all, the defaults are listed. A prompt key that can't run is
+not listed: a `Chat` key that `Global` binds too (`Global` wins), and one that starts a chord.
 
 `Global`, `Chat` and `Task` keys work at the prompt. The others are tagged with their context
 (`[claude_context=transcript]`), since keybind-find can't tell which menu or dialog is open. `Fixed` holds the prompt's

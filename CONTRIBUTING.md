@@ -55,7 +55,7 @@ the user's config) are good models.
    in `providers::sheet`. `keybind-find dump <name>` works from then on.
 4. **When it applies:** add it in `providers_for` in [`src/context.rs`](src/context.rs), keyed on the focused window's
    class, or on the program running inside a terminal (any class in `TERMINALS` there). A program found
-   inside a herdr or tmux pane is added in `add_nested_nvim` there. `providers_for` lists programs from the outside
+   inside a herdr, tmux or zellij pane or a screen window is added in `add_nested` there. `providers_for` lists programs from the outside
    in: the window manager and espanso, then the app and what runs inside it, with `vimium` and `sheets` last; put a
    new app provider inside the class block, before those two. The ranking in [`src/usage.rs`](src/usage.rs) gives the
    innermost program the first turn and the window manager the second; a new window manager provider goes in its

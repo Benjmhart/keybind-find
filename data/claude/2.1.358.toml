@@ -2,7 +2,7 @@
 # Source: the action tables of https://code.claude.com/docs/en/keybindings and, for `fixed`, the tables of
 # https://code.claude.com/docs/en/interactive-mode, read 2026-12-27 (Claude Code 2.1.358). The descriptions are ours.
 # Keys are in Claude Code's own notation, `meta` written `alt`. `since`: the first version with the action, where the
-# docs name one. `keys = []`: unbound, listed so that a user's key for it is described. Left out: mouse wheel keys, and
+# docs name one (permissionPrompt:reportUnwanted: its second key's; the first came in 2.1.335). `keys = []`: unbound, listed so that a user's key for it is described. Left out: mouse wheel keys, and
 # chat:clearScreen's cmd+k, a macOS key a window manager may own here. `skip`: contexts only a mod's own pane or band
 # uses. `fixed`: keys keybindings.json can't change.
 # ci/outdated-defaults.sh compares docs-keys.txt, the tables' first two columns, with the live page.
@@ -64,6 +64,8 @@ fixed = [
 "chat:externalEditor" = { keys = ["ctrl+g", "ctrl+x ctrl+e"], desc = "Edit the prompt in your editor" }
 "chat:stash" = { keys = ["ctrl+s"], desc = "Stash the prompt, or bring it back" }
 "chat:imagePaste" = { keys = ["ctrl+v"], desc = "Paste an image from the clipboard" }
+"abovePrompt:toggle" = { keys = ["ctrl+x ctrl+a"], desc = "Collapse or expand the band mods draw above the prompt", since = "2.1.260" }
+"abovePrompt:focus" = { keys = ["ctrl+x tab"], desc = "Move to the band above the prompt, then to each open pane", since = "2.1.260" }
 "voice:pushToTalk" = { keys = ["space"], desc = "Dictate a prompt (when voice dictation is on)" }
 
 [contexts.Autocomplete]
@@ -82,7 +84,7 @@ fixed = [
 "confirm:cycleMode" = { keys = ["shift+tab"], desc = "Close the comment field, or allow with the next permission mode" }
 
 [contexts.PermissionPrompt]
-"permissionPrompt:reportUnwanted" = { keys = ["ctrl+x r", "ctrl+x ctrl+r"], desc = "Report the permission prompt as unwanted", since = "2.1.335" }
+"permissionPrompt:reportUnwanted" = { keys = ["ctrl+x r", "ctrl+x ctrl+r"], desc = "Report the permission prompt as unwanted", since = "2.1.337" }
 "permissionPrompt:allowBlocked" = { keys = ["ctrl+x y"], desc = "Allow the command auto mode blocked", since = "2.1.345" }
 "permissionPrompt:allowBlockedOnce" = { keys = ["ctrl+x o"], desc = "Allow the command auto mode blocked, once", since = "2.1.345" }
 
@@ -132,6 +134,7 @@ fixed = [
 "diff:nextSource" = { keys = ["right"], desc = "Next diff source" }
 "diff:previousFile" = { keys = ["up", "k"], desc = "Previous file, or scroll up a line" }
 "diff:nextFile" = { keys = ["down", "j"], desc = "Next file, or scroll down a line" }
+"diff:viewDetails" = { keys = [], desc = "Open the file's diff (old name of select:accept)" }
 "diff:back" = { keys = [], desc = "Go back in the diff viewer" }
 "scroll:pageUp" = { keys = ["pageup"], desc = "Scroll up half a page" }
 "scroll:pageDown" = { keys = ["pagedown"], desc = "Scroll down half a page" }
