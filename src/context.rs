@@ -28,7 +28,7 @@ pub fn detect() -> Context {
         std::path::Path::new("/proc"),
         own_uid(),
     );
-    for warning in add_nested_nvim(&mut ctx.providers, run, std::path::Path::new("/proc")) {
+    for warning in add_nested(&mut ctx.providers, run, std::path::Path::new("/proc")) {
         eprintln!("{warning}");
     }
     let window = keybind_find_sheet::Context {
@@ -114,43 +114,45 @@ fn add_sxhkd(
     providers.insert(usize::from(after_wm), "sxhkd");
 }
 
-/// nvim inside herdr, tmux, screen or zellij, each asked through `run` only in its own context; screen also reads `proc`
+/// nvim or Claude Code inside herdr, tmux, screen or zellij, each asked through `run` only in its own context; screen also reads `proc`
 /// (`/proc`). Both are test seams. Returns the warnings, for stderr.
 #[must_use]
-fn add_nested_nvim(
+fn add_nested(
     providers: &mut Vec<&'static str>,
     run: impl Fn(&str, &[&str]) -> anyhow::Result<String> + Copy,
     proc: &std::path::Path,
 ) -> Vec<String> {
     [
-        add_nvim_in(providers, "herdr", || herdr_pane_runs_nvim(run)),
-        add_nvim_in(providers, "tmux", || tmux_pane_runs_nvim(run)),
-        add_nvim_in(providers, "screen", || screen_window_runs_nvim(run, proc)),
-        add_nvim_in(providers, "zellij", || zellij_pane_runs_nvim(run)),
+        add_inside(providers, "herdr", || herdr_pane_runs(run)),
+        add_inside(providers, "tmux", || tmux_pane_runs(run)),
+        add_inside(providers, "screen", || screen_window_runs(run, proc)),
+        add_inside(providers, "zellij", || zellij_pane_runs(run)),
     ]
     .into_iter()
     .flatten()
     .collect()
 }
 
-/// In a context holding the multiplexer `outer` (herdr, tmux, screen, zellij), adds nvim after it when its focused pane runs nvim.
+/// In a context holding the multiplexer `outer` (herdr, tmux, screen, zellij), adds the provider of what its focused
+/// pane runs after it, when `query` names one (`nested_provider`).
 /// Only that context calls `query`, so no other context pays for it; a failed query keeps the plain context and
 /// returns its one-line warning.
 #[must_use]
-fn add_nvim_in(
+fn add_inside(
     providers: &mut Vec<&'static str>,
     outer: &str,
-    query: impl FnOnce() -> anyhow::Result<bool>,
+    query: impl FnOnce() -> anyhow::Result<Option<&'static str>>,
 ) -> Option<String> {
     let i = providers.iter().position(|p| *p == outer)?;
     match query() {
-        Ok(true) => {
-            providers.insert(i + 1, "nvim");
+        Ok(inside) => {
+            if let Some(p) = inside {
+                providers.insert(i + 1, p);
+            }
             None
         }
-        Ok(false) => None,
         Err(e) => Some(format!(
-            "keybind-find: {outer} pane: {e:#}; showing {outer}'s bindings without nvim's"
+            "keybind-find: {outer} pane: {e:#}; showing {outer}'s bindings without those of the program inside"
         )),
     }
 }
@@ -182,6 +184,14 @@ fn found_editor(pid: u32) {
     let _ = EDITOR_PID.set(pid);
 }
 
+/// The pid of what a multiplexer's focused pane runs, for its provider `p`.
+fn found_nested(p: &str, pid: u32) {
+    match p {
+        "nvim" => found_nvim(pid),
+        _ => found_editor(pid),
+    }
+}
+
 /// Emacs in a terminal, by comm: Debian's flavors run as `emacs` through an alternative, or by their own names.
 const EMACS_COMMS: &[&str] = &[
     "emacs",
@@ -199,9 +209,26 @@ fn is_emacs_window(class: &str) -> bool {
 
 /// An editor leading a terminal's foreground group, by comm: Emacs, or vim (`vi` too: the vim provider's names), or
 /// lf (its provider asks it by pid), or lazygit (its provider reads its environment, arguments and directory), or nnn
-/// (its provider reads its environment), or kak (its provider asks its session for the client with that pid).
+/// (its provider reads its environment), or kak (its provider asks its session for the client with that pid), or Claude
+/// Code (its provider reads its version and environment).
 fn is_editor_comm(comm: &str) -> bool {
-    EMACS_COMMS.contains(&comm) || matches!(comm, "vim" | "vi" | "lf" | "lazygit" | "nnn" | "kak")
+    EMACS_COMMS.contains(&comm)
+        || matches!(comm, "vim" | "vi" | "lf" | "lazygit" | "nnn" | "kak")
+        || is_claude(comm)
+}
+
+/// Claude Code's comm: `claude`, or its npm package's file name when that is run directly.
+pub(crate) fn is_claude(comm: &str) -> bool {
+    matches!(comm, "claude" | "claude.exe")
+}
+
+/// The provider of a program looked for inside a multiplexer's focused pane, by comm.
+fn nested_provider(comm: &str) -> Option<&'static str> {
+    match comm {
+        "nvim" => Some("nvim"),
+        c if is_claude(c) => Some("claude"),
+        _ => None,
+    }
 }
 
 /// The pid of an Emacs window (an `emacsclient -c` frame's is the daemon's), a gvim window or a qutebrowser window, for
@@ -250,14 +277,14 @@ pub fn facts() -> crate::scope::Facts {
     FACTS.get().cloned().unwrap_or_default()
 }
 
-/// Asks tmux (through `run`, a test seam) whether the active pane of its most recently active client runs nvim.
+/// Asks tmux (through `run`, a test seam) what the active pane of its most recently active client runs.
 /// ponytail: with several tmux windows open, the most recent client is taken to be the X-focused one; match the
 /// alacritty window's client by its tty (`#{client_tty}`) if that bites.
-fn tmux_pane_runs_nvim(
+fn tmux_pane_runs(
     run: impl Fn(&str, &[&str]) -> anyhow::Result<String>,
-) -> anyhow::Result<bool> {
+) -> anyhow::Result<Option<&'static str>> {
     // `list-clients`, unlike `list-keys`, doesn't start a server when none is running.
-    let runs = newest_client_runs_nvim(&run(
+    let inside = newest_client_runs(&run(
         "tmux",
         &[
             "list-clients",
@@ -265,8 +292,8 @@ fn tmux_pane_runs_nvim(
             "#{client_activity} #{pane_current_command}",
         ],
     )?)?;
-    if runs {
-        // The pane's first process (its shell); nvim leads the pane's foreground group.
+    if let Some(p) = inside {
+        // The pane's first process (its shell); the program leads the pane's foreground group.
         let panes = run(
             "tmux",
             &["list-clients", "-F", "#{client_activity} #{pane_pid}"],
@@ -276,32 +303,32 @@ fn tmux_pane_runs_nvim(
             tpgid(&std::fs::read_to_string(format!("/proc/{pane}/stat")).ok()?)
         });
         if let Some(pid) = leader {
-            found_nvim(pid);
+            found_nested(p, pid);
         }
     }
-    Ok(runs)
+    Ok(inside)
 }
 
-/// Whether screen's current window runs nvim: the one attached session (`screen -ls`), its current window's number
+/// What screen's current window runs: the one attached session (`screen -ls`), its current window's number
 /// (`screen -S <session> -Q number`), the server's child with `WINDOW=<number>` in its environment under `proc` (a
-/// test seam for `/proc`), and that child's terminal's foreground group leader. Records nvim's pid.
+/// test seam for `/proc`), and that child's terminal's foreground group leader. Records its pid.
 /// ponytail: several attached sessions can't be told apart (screen has no client activity, unlike tmux): an error, not
 /// a guess. Match the session to the client in the focused terminal if that bites. `WINDOW=<n>` is the number a
 /// window was created with, so after `number` renumbers windows the lookup can miss or find another window; and the
 /// session list, like `$SCREENDIR`, is this process's view, not the terminal's.
-fn screen_window_runs_nvim(
+fn screen_window_runs(
     run: impl Fn(&str, &[&str]) -> anyhow::Result<String>,
     proc: &std::path::Path,
-) -> anyhow::Result<bool> {
+) -> anyhow::Result<Option<&'static str>> {
     let (pid, comm) = screen_window_program(run, proc)?;
-    let runs = comm == "nvim";
-    if runs {
-        found_nvim(pid);
+    let inside = nested_provider(&comm);
+    if let Some(p) = inside {
+        found_nested(p, pid);
     }
-    Ok(runs)
+    Ok(inside)
 }
 
-/// The pid and comm of the program leading screen's current window (see `screen_window_runs_nvim`).
+/// The pid and comm of the program leading screen's current window (see `screen_window_runs`).
 fn screen_window_program(
     run: impl Fn(&str, &[&str]) -> anyhow::Result<String>,
     proc: &std::path::Path,
@@ -367,10 +394,10 @@ fn window_process(proc: &std::path::Path, server: u32, number: u32) -> Option<u3
         })
 }
 
-/// From `list-clients -F '#{client_activity} #{pane_current_command}'`: whether the client with the latest activity
-/// (Unix seconds) has nvim in its active pane. No clients: no.
-fn newest_client_runs_nvim(clients: &str) -> anyhow::Result<bool> {
-    Ok(newest_client(clients)? == Some("nvim"))
+/// From `list-clients -F '#{client_activity} #{pane_current_command}'`: what the client with the latest activity
+/// (Unix seconds) runs in its active pane. No clients: nothing.
+fn newest_client_runs(clients: &str) -> anyhow::Result<Option<&'static str>> {
+    Ok(newest_client(clients)?.and_then(nested_provider))
 }
 
 /// From `list-clients -F '#{client_activity} <format>'`: what the client with the latest activity (Unix seconds)
@@ -391,20 +418,21 @@ fn newest_client(clients: &str) -> anyhow::Result<Option<&str>> {
     Ok(newest.map(|(_, rest)| rest))
 }
 
-/// Asks zellij (through `run`, a test seam) whether its one client's focused pane runs nvim. zellij picks the session:
-/// none or several active is its error. No pid is recorded: the nvim provider reads nvim's config.
+/// Asks zellij (through `run`, a test seam) what its one client's focused pane runs. zellij picks the session:
+/// none or several active is its error. No pid is recorded: the nvim provider reads nvim's
+/// config, and Claude Code's its own by keybind-find's environment.
 /// ponytail: one client only; several are an error, not a guess. Find the pane's process by `ZELLIJ_PANE_ID` in
 /// `/proc/*/environ` when nvim's live maps are wanted inside zellij.
-fn zellij_pane_runs_nvim(
+fn zellij_pane_runs(
     run: impl Fn(&str, &[&str]) -> anyhow::Result<String>,
-) -> anyhow::Result<bool> {
+) -> anyhow::Result<Option<&'static str>> {
     // `action list-clients` never starts a session: with none active it exits 1.
-    zellij_client_runs_nvim(&run("zellij", &["action", "list-clients"])?)
+    zellij_client_runs(&run("zellij", &["action", "list-clients"])?)
 }
 
-/// From `zellij action list-clients`' table (`CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND`): whether its one client's
-/// command's program (first word, file name) is nvim. No client, several, or another table is an error.
-fn zellij_client_runs_nvim(table: &str) -> anyhow::Result<bool> {
+/// From `zellij action list-clients`' table (`CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND`): the provider of its one
+/// client's command's program (first word, file name). No client, several, or another table is an error.
+fn zellij_client_runs(table: &str) -> anyhow::Result<Option<&'static str>> {
     let mut lines = table.lines().filter(|l| !l.trim().is_empty());
     let header: Vec<&str> = lines
         .next()
@@ -432,32 +460,24 @@ fn zellij_client_runs_nvim(table: &str) -> anyhow::Result<bool> {
         .split_whitespace()
         .nth(2)
         .with_context(|| format!("zellij printed the client row {row:?}, with no command"))?;
-    Ok(std::path::Path::new(program).file_name() == Some("nvim".as_ref()))
+    let name = std::path::Path::new(program).file_name();
+    Ok(name.and_then(|n| n.to_str()).and_then(nested_provider))
 }
 
-/// Asks herdr (through `run`, a test seam) whether its focused pane runs nvim. `focused_pane_id` is the focus of
+/// Asks herdr (through `run`, a test seam) what its focused pane runs. `focused_pane_id` is the focus of
 /// herdr's default server.
 /// ponytail: with several herdr windows on one server, or a client started with `--session`/`--remote`, it may not
 /// be the pane in the X-focused window; pass the client's session from its argv if that setup appears.
-fn herdr_pane_runs_nvim(
+fn herdr_pane_runs(
     run: impl Fn(&str, &[&str]) -> anyhow::Result<String>,
-) -> anyhow::Result<bool> {
+) -> anyhow::Result<Option<&'static str>> {
     let pane = focused_pane_id(&run("herdr", &["api", "snapshot"])?)?;
     let info = run("herdr", &["pane", "process-info", "--pane", &pane])?;
-    if let Some(pid) = nvim_pid_in(&info) {
-        found_nvim(pid);
+    let inside = pane_program(&info)?;
+    if let Some((p, Some(pid))) = inside {
+        found_nested(p, pid);
     }
-    runs_nvim(&info)
-}
-
-/// The pid of the first of `foreground_processes` named `nvim` in `herdr pane process-info`.
-fn nvim_pid_in(process_info_json: &str) -> Option<u32> {
-    let v: serde_json::Value = serde_json::from_str(process_info_json).ok()?;
-    v["result"]["process_info"]["foreground_processes"]
-        .as_array()?
-        .iter()
-        .find(|p| p["name"].as_str() == Some("nvim"))
-        .and_then(|p| u32::try_from(p["pid"].as_u64()?).ok())
+    Ok(inside.map(|(p, _)| p))
 }
 
 /// `result.snapshot.focused_pane_id` from `herdr api snapshot`.
@@ -471,15 +491,22 @@ fn focused_pane_id(snapshot_json: &str) -> anyhow::Result<String> {
         .context("herdr's snapshot has no focused_pane_id")
 }
 
-/// Whether any of `result.process_info.foreground_processes` from `herdr pane process-info` is named `nvim` (by
-/// `name`, not `argv[0]`; any process in the group, not just the leader, so nvim under a wrapper counts).
-fn runs_nvim(process_info_json: &str) -> anyhow::Result<bool> {
+/// The provider and pid of the first of `result.process_info.foreground_processes` from `herdr pane process-info` that
+/// has one (by `name`, not `argv[0]`; any process in the group, not just the leader, so nvim under a wrapper counts);
+/// nvim before Claude Code, which it runs in front of as its editor.
+fn pane_program(process_info_json: &str) -> anyhow::Result<Option<(&'static str, Option<u32>)>> {
     let v: serde_json::Value =
         serde_json::from_str(process_info_json).context("parsing herdr's pane process info")?;
     let procs = v["result"]["process_info"]["foreground_processes"]
         .as_array()
         .context("herdr's pane process info has no foreground_processes")?;
-    Ok(procs.iter().any(|p| p["name"].as_str() == Some("nvim")))
+    Ok(procs
+        .iter()
+        .filter_map(|p| {
+            let pid = p["pid"].as_u64().and_then(|p| u32::try_from(p).ok());
+            Some((nested_provider(p["name"].as_str()?)?, pid))
+        })
+        .min_by_key(|(p, _)| *p != "nvim"))
 }
 
 /// Sets the providers from what the focus read found. On an error it warns and goes by whatever was read: the
@@ -842,6 +869,9 @@ fn providers_for(
             // The client in the terminal; the server renames its argv (`SCREEN`), not its comm.
             Some("screen") => providers.push("screen"),
             Some("yazi") => providers.push("yazi"),
+            // ponytail: the editor Claude Code opens (ctrl+g) runs in its group and isn't read then, though it is in
+            // front; name it from `group`.
+            Some(c) if is_claude(c) => providers.push("claude"),
             Some("micro") => providers.push("micro"),
             // mcedit, mcview and mcdiff are links to mc; comm is the name it was run as.
             // ponytail: mc's subshell (Ctrl-O) runs on its own pty, so the terminal still reports mc and mc's keys show
@@ -2490,6 +2520,8 @@ mod tests {
                 (Some("rnano"), vec!["nano"]),
                 (Some("screen"), vec!["screen"]),
                 (Some("yazi"), vec!["yazi"]),
+                (Some("claude"), vec!["claude"]),
+                (Some("claude.exe"), vec!["claude"]),
                 (Some("micro"), vec!["micro"]),
                 (Some("mc"), vec!["mc"]),
                 (Some("mcedit"), vec!["mc"]),
@@ -2556,17 +2588,50 @@ mod tests {
     fn herdr_pane_parsers() {
         assert_eq!(focused_pane_id(SNAPSHOT).unwrap(), "w1:p2");
         let nvim = proc(20, "nvim", "nvim");
-        assert!(runs_nvim(&process_info(&nvim)).unwrap());
-        assert!(!runs_nvim(&process_info(&proc(20, "zsh", "-zsh"))).unwrap());
-        assert!(!runs_nvim(&process_info("")).unwrap());
+        assert_eq!(
+            pane_program(&process_info(&nvim)).unwrap().unwrap().0,
+            "nvim"
+        );
+        assert_eq!(
+            pane_program(&process_info(&proc(20, "zsh", "-zsh"))).unwrap(),
+            None
+        );
+        assert_eq!(pane_program(&process_info("")).unwrap(), None);
         // nvim as a non-leader under a wrapper, and `name` winning over `argv[0]`.
         let wrapped = format!(
             "{}, {}",
             proc(20, "direnv", "direnv"),
             proc(21, "nvim", "/usr/bin/vi")
         );
-        assert!(runs_nvim(&process_info(&wrapped)).unwrap());
-        assert!(!runs_nvim(&process_info(&proc(20, "nvim-qt", "nvim"))).unwrap());
+        assert_eq!(
+            pane_program(&process_info(&wrapped)).unwrap().unwrap().0,
+            "nvim"
+        );
+        assert_eq!(
+            pane_program(&process_info(&proc(20, "nvim-qt", "nvim"))).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn claude_code_is_found_in_every_multiplexer() {
+        let claude = proc(30, "claude", "claude");
+        assert_eq!(
+            pane_program(&process_info(&claude)).unwrap(),
+            Some(("claude", Some(30)))
+        );
+        // Its editor (ctrl+g) is in front of it.
+        let editing = format!("{claude}, {}", proc(31, "nvim", "nvim"));
+        assert_eq!(
+            pane_program(&process_info(&editing)).unwrap(),
+            Some(("nvim", Some(31)))
+        );
+        assert_eq!(newest_client_runs("1 claude\n").unwrap(), Some("claude"));
+        let table = "CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND\n1 terminal_0 /home/u/.local/bin/claude --resume\n";
+        assert_eq!(zellij_client_runs(table).unwrap(), Some("claude"));
+        let mut p = providers_for(Some("sway"), Some("foot"), Some("herdr"), &[]);
+        assert_eq!(add_inside(&mut p, "herdr", || Ok(Some("claude"))), None);
+        assert_eq!(p, ["sway", "espanso", "foot", "herdr", "claude", "sheets"]);
     }
 
     #[test]
@@ -2575,28 +2640,28 @@ mod tests {
         assert!(e.to_string().contains("no focused_pane_id"), "{e}");
         assert!(focused_pane_id(r#"{"result": {"snapshot": {"focused_pane_id": ""}}}"#).is_err());
         assert!(focused_pane_id("not json").is_err());
-        assert!(runs_nvim("not json").is_err());
-        assert!(runs_nvim(r#"{"result": {"process_info": {}}}"#).is_err());
+        assert!(pane_program("not json").is_err());
+        assert!(pane_program(r#"{"result": {"process_info": {}}}"#).is_err());
     }
 
     #[test]
     fn nvim_is_added_only_in_a_herdr_context() {
         let herdr = || providers_for(Some("xmonad"), Some("Alacritty"), Some("herdr"), &[]);
         let mut p = herdr();
-        assert_eq!(add_nvim_in(&mut p, "herdr", || Ok(true)), None);
+        assert_eq!(add_inside(&mut p, "herdr", || Ok(Some("nvim"))), None);
         assert_eq!(
             p,
             ["xmonad", "espanso", "alacritty", "herdr", "nvim", "sheets"]
         );
         let mut p = herdr();
-        assert_eq!(add_nvim_in(&mut p, "herdr", || Ok(false)), None);
+        assert_eq!(add_inside(&mut p, "herdr", || Ok(None)), None);
         assert_eq!(p, herdr());
         // herdr can't be queried: the plain herdr context.
         let mut p = herdr();
         assert_eq!(
-            add_nvim_in(&mut p, "herdr", || anyhow::bail!("running herdr")),
+            add_inside(&mut p, "herdr", || anyhow::bail!("running herdr")),
             Some(
-                "keybind-find: herdr pane: running herdr; showing herdr's bindings without nvim's"
+                "keybind-find: herdr pane: running herdr; showing herdr's bindings without those of the program inside"
                     .to_string()
             )
         );
@@ -2606,7 +2671,7 @@ mod tests {
             let mut p = providers_for(Some("xmonad"), Some("Alacritty"), child, &[]);
             let before = p.clone();
             assert_eq!(
-                add_nvim_in(&mut p, "herdr", || panic!("herdr queried for {child:?}")),
+                add_inside(&mut p, "herdr", || panic!("herdr queried for {child:?}")),
                 None
             );
             assert_eq!(p, before);
@@ -2620,28 +2685,42 @@ mod tests {
             proc(20, "direnv", "direnv"),
             proc(21, "nvim", "nvim")
         );
-        assert_eq!(nvim_pid_in(&process_info(&wrapped)), Some(21));
-        assert_eq!(nvim_pid_in(&process_info(&proc(20, "zsh", "-zsh"))), None);
-        assert_eq!(nvim_pid_in("not json"), None);
+        assert_eq!(
+            pane_program(&process_info(&wrapped)).unwrap(),
+            Some(("nvim", Some(21)))
+        );
+        assert_eq!(
+            pane_program(&process_info(&proc(20, "zsh", "-zsh"))).unwrap(),
+            None
+        );
         assert_eq!(newest_client("100 111\n200 222\n").unwrap(), Some("222"));
         assert_eq!(newest_client("").unwrap(), None);
     }
 
     #[test]
     fn tmux_newest_client_parser() {
-        assert!(newest_client_runs_nvim("1792873778 nvim\n").unwrap());
-        assert!(!newest_client_runs_nvim("1792873778 zsh\n").unwrap());
+        assert_eq!(
+            newest_client_runs("1792873778 nvim\n").unwrap(),
+            Some("nvim")
+        );
+        assert_eq!(newest_client_runs("1792873778 zsh\n").unwrap(), None);
         // nvim only in an older client.
-        assert!(!newest_client_runs_nvim("100 nvim\n200 zsh\n").unwrap());
-        assert!(newest_client_runs_nvim("200 nvim\n100 zsh\n").unwrap());
+        assert_eq!(newest_client_runs("100 nvim\n200 zsh\n").unwrap(), None);
+        assert_eq!(
+            newest_client_runs("200 nvim\n100 zsh\n").unwrap(),
+            Some("nvim")
+        );
         // No clients.
-        assert!(!newest_client_runs_nvim("").unwrap());
+        assert_eq!(newest_client_runs("").unwrap(), None);
         // Activity is in whole seconds: on a tie, the client listed last wins.
-        assert!(newest_client_runs_nvim("100 zsh\n100 nvim\n").unwrap());
-        assert!(!newest_client_runs_nvim("100 nvim\n100 zsh\n").unwrap());
+        assert_eq!(
+            newest_client_runs("100 zsh\n100 nvim\n").unwrap(),
+            Some("nvim")
+        );
+        assert_eq!(newest_client_runs("100 nvim\n100 zsh\n").unwrap(), None);
         // Malformed lines are an error, not a guess.
         for bad in ["nvim\n", "soon nvim\n", "100\n"] {
-            assert!(newest_client_runs_nvim(bad).is_err(), "{bad:?}");
+            assert!(newest_client_runs(bad).is_err(), "{bad:?}");
         }
     }
 
@@ -2649,19 +2728,19 @@ mod tests {
     fn nvim_is_added_only_in_a_tmux_context() {
         let tmux = || providers_for(Some("xmonad"), Some("Alacritty"), Some("tmux: client"), &[]);
         let mut p = tmux();
-        assert_eq!(add_nvim_in(&mut p, "tmux", || Ok(true)), None);
+        assert_eq!(add_inside(&mut p, "tmux", || Ok(Some("nvim"))), None);
         assert_eq!(
             p,
             ["xmonad", "espanso", "alacritty", "tmux", "nvim", "sheets"]
         );
         let mut p = tmux();
-        assert_eq!(add_nvim_in(&mut p, "tmux", || Ok(false)), None);
+        assert_eq!(add_inside(&mut p, "tmux", || Ok(None)), None);
         assert_eq!(p, tmux());
         let mut p = tmux();
         assert_eq!(
-            add_nvim_in(&mut p, "tmux", || anyhow::bail!("running tmux")),
+            add_inside(&mut p, "tmux", || anyhow::bail!("running tmux")),
             Some(
-                "keybind-find: tmux pane: running tmux; showing tmux's bindings without nvim's"
+                "keybind-find: tmux pane: running tmux; showing tmux's bindings without those of the program inside"
                     .to_string()
             )
         );
@@ -2670,7 +2749,7 @@ mod tests {
             let mut p = providers_for(Some("xmonad"), Some("Alacritty"), child, &[]);
             let before = p.clone();
             assert_eq!(
-                add_nvim_in(&mut p, "tmux", || panic!("tmux queried for {child:?}")),
+                add_inside(&mut p, "tmux", || panic!("tmux queried for {child:?}")),
                 None
             );
             assert_eq!(p, before);
@@ -2745,20 +2824,36 @@ mod tests {
                 _ => window.get().to_string(),
             })
         };
-        // Through `add_nested_nvim`: nvim right after screen.
+        // Through `add_nested`: nvim right after screen.
         let screen = || providers_for(Some("xmonad"), Some("Alacritty"), Some("screen"), &[]);
         let mut p = screen();
-        assert!(add_nested_nvim(&mut p, fake, &dir).is_empty());
+        assert!(add_nested(&mut p, fake, &dir).is_empty());
         assert_eq!(
             p,
             ["xmonad", "espanso", "alacritty", "screen", "nvim", "sheets"]
         );
+        // Claude Code likewise.
+        write("310/comm", b"claude\n");
+        let mut p = screen();
+        assert!(add_nested(&mut p, fake, &dir).is_empty());
+        assert_eq!(
+            p,
+            [
+                "xmonad",
+                "espanso",
+                "alacritty",
+                "screen",
+                "claude",
+                "sheets"
+            ]
+        );
+        write("310/comm", b"nvim\n");
         calls.borrow_mut().clear();
         let nvim = screen_window_program(fake, &dir);
         window.set("0 (bash)");
         let bash = screen_window_program(fake, &dir);
         let mut p = screen();
-        assert!(add_nested_nvim(&mut p, fake, &dir).is_empty());
+        assert!(add_nested(&mut p, fake, &dir).is_empty());
         assert_eq!(p, screen());
         // A window without a readable stat: its own process is the program.
         write("400/environ", b"WINDOW=4\0");
@@ -2798,7 +2893,7 @@ mod tests {
                 out.borrow_mut().take().unwrap()
             };
             let mut p = zellij();
-            let warnings = add_nested_nvim(&mut p, fake, std::path::Path::new("/nonexistent"));
+            let warnings = add_nested(&mut p, fake, std::path::Path::new("/nonexistent"));
             (p, warnings)
         };
         let with_nvim = ["xmonad", "espanso", "alacritty", "zellij", "nvim", "sheets"];
@@ -2830,7 +2925,7 @@ mod tests {
             (
                 zellij(),
                 vec!["keybind-find: zellij pane: zellij failed (exit status: 1): There is no active session!; \
-                      showing zellij's bindings without nvim's"
+                      showing zellij's bindings without those of the program inside"
                     .to_string()]
             )
         );
@@ -2860,21 +2955,21 @@ mod tests {
             assert_eq!(p, zellij());
             assert_eq!(warnings.len(), 1);
         }
-        assert!(format!("{:#}", zellij_client_runs_nvim(&two).unwrap_err())
-            .contains("2 zellij clients"));
+        assert!(format!("{:#}", zellij_client_runs(&two).unwrap_err()).contains("2 zellij clients"));
         assert_eq!(
-            format!("{:#}", zellij_client_runs_nvim(header).unwrap_err()),
+            format!("{:#}", zellij_client_runs(header).unwrap_err()),
             "zellij listed no client (none attached to its session, or its scrollback is open in the editor)"
         );
         // All three columns, not just the first.
-        assert!(
-            zellij_client_runs_nvim(&format!("CLIENT_ID PANE CMD\n{}", row("nvim x"))).is_err()
-        );
-        assert!(zellij_client_runs_nvim(&format!("{header}1 terminal_0\n")).is_err());
-        assert!(zellij_client_runs_nvim(&row("nvim x")).is_err());
+        assert!(zellij_client_runs(&format!("CLIENT_ID PANE CMD\n{}", row("nvim x"))).is_err());
+        assert!(zellij_client_runs(&format!("{header}1 terminal_0\n")).is_err());
+        assert!(zellij_client_runs(&row("nvim x")).is_err());
         // A line before the rows that isn't the header: not the table.
-        assert!(zellij_client_runs_nvim(&format!("a note\n{}", row("nvim x"))).is_err());
-        assert!(zellij_client_runs_nvim(&format!("{header}{}", row("nvim x"))).unwrap());
+        assert!(zellij_client_runs(&format!("a note\n{}", row("nvim x"))).is_err());
+        assert_eq!(
+            zellij_client_runs(&format!("{header}{}", row("nvim x"))).unwrap(),
+            Some("nvim")
+        );
         // No zellij in the context: zellij is never run.
         calls.borrow_mut().clear();
         let fake = |program: &str, args: &[&str]| {
@@ -2884,7 +2979,7 @@ mod tests {
             Ok(format!("{header}{}", row("nvim x")))
         };
         let mut p = providers_for(Some("xmonad"), Some("Alacritty"), Some("zsh"), &[]);
-        assert!(add_nested_nvim(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
+        assert!(add_nested(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
         assert!(calls.borrow().is_empty());
         assert!(!p.contains(&"nvim"));
     }
@@ -2897,7 +2992,7 @@ mod tests {
             ["xmonad", "espanso", "alacritty", "screen", "sheets"]
         );
         let mut p = screen();
-        assert_eq!(add_nvim_in(&mut p, "screen", || Ok(true)), None);
+        assert_eq!(add_inside(&mut p, "screen", || Ok(Some("nvim"))), None);
         assert_eq!(
             p,
             ["xmonad", "espanso", "alacritty", "screen", "nvim", "sheets"]
@@ -2911,7 +3006,7 @@ mod tests {
             anyhow::bail!("No Sockets found")
         };
         let mut p = screen();
-        let warnings = add_nested_nvim(&mut p, fake, std::path::Path::new("/nonexistent"));
+        let warnings = add_nested(&mut p, fake, std::path::Path::new("/nonexistent"));
         assert_eq!(p, screen());
         assert_eq!(warnings.len(), 1);
         assert!(
@@ -2921,7 +3016,7 @@ mod tests {
         assert_eq!(*calls.borrow(), ["screen -ls"]);
         calls.borrow_mut().clear();
         let mut p = providers_for(Some("xmonad"), Some("Alacritty"), Some("zsh"), &[]);
-        assert!(add_nested_nvim(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
+        assert!(add_nested(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
         assert!(calls.borrow().is_empty());
     }
 
@@ -2937,7 +3032,7 @@ mod tests {
             })
         };
         let mut p = providers_for(Some("xmonad"), Some("Alacritty"), Some("tmux: client"), &[]);
-        assert!(add_nested_nvim(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
+        assert!(add_nested(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
         assert_eq!(
             p,
             ["xmonad", "espanso", "alacritty", "tmux", "nvim", "sheets"]
@@ -2946,7 +3041,7 @@ mod tests {
         assert_eq!(*calls.borrow(), ["tmux", "tmux"]);
         calls.borrow_mut().clear();
         let mut p = providers_for(Some("xmonad"), Some("Alacritty"), Some("herdr"), &[]);
-        assert!(add_nested_nvim(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
+        assert!(add_nested(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
         assert_eq!(
             p,
             ["xmonad", "espanso", "alacritty", "herdr", "nvim", "sheets"]
@@ -2954,7 +3049,7 @@ mod tests {
         assert_eq!(*calls.borrow(), ["herdr", "herdr"]);
         calls.borrow_mut().clear();
         let mut p = providers_for(Some("xmonad"), Some("Alacritty"), Some("zsh"), &[]);
-        assert!(add_nested_nvim(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
+        assert!(add_nested(&mut p, fake, std::path::Path::new("/nonexistent")).is_empty());
         assert!(calls.borrow().is_empty());
     }
 
@@ -2967,7 +3062,7 @@ mod tests {
                 .push(format!("{program} {}", args.join("|")));
             Ok("5 nvim\n".to_string())
         };
-        assert!(tmux_pane_runs_nvim(fake).unwrap());
+        assert_eq!(tmux_pane_runs(fake).unwrap(), Some("nvim"));
         // nvim in the pane: its pid is asked for too.
         assert_eq!(
             *calls.borrow(),
@@ -2978,7 +3073,7 @@ mod tests {
         );
         let failing =
             |_: &str, _: &[&str]| anyhow::bail!("tmux failed (exit status: 1): no server running");
-        assert!(tmux_pane_runs_nvim(failing).is_err());
+        assert!(tmux_pane_runs(failing).is_err());
     }
 
     #[test]
@@ -2993,7 +3088,7 @@ mod tests {
                 _ => process_info(&proc(20, "nvim", "nvim")),
             })
         };
-        assert!(herdr_pane_runs_nvim(fake).unwrap());
+        assert_eq!(herdr_pane_runs(fake).unwrap(), Some("nvim"));
         assert_eq!(
             *calls.borrow(),
             ["herdr api snapshot", "herdr pane process-info --pane w1:p2"]
@@ -3006,7 +3101,7 @@ mod tests {
                 .push(format!("{program} {}", args.join(" ")));
             anyhow::bail!("herdr failed (exit status: 1): server_not_running")
         };
-        assert!(herdr_pane_runs_nvim(failing).is_err());
+        assert!(herdr_pane_runs(failing).is_err());
         assert_eq!(calls.borrow().len(), 1);
     }
 

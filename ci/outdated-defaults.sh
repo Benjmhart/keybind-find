@@ -14,6 +14,17 @@ behind=0
 for d in data/*/; do
   p=$(basename "$d") pkg='' gh=''
   case $p in
+    # Releases several times a week, its keys change far less often: the documented key tables are compared, not versions.
+    claude)
+      page=$(get https://code.claude.com/docs/en/keybindings.md) || exit 2
+      now=$(printf '%s\n' "$page" | sed -n '/^## Available actions/,/^## Keystroke syntax/p' | sed -nE 's/^\| (`[^|]*`) \| ([^|]*) \|.*/\1 \2/p')
+      [ -n "$now" ] || { echo "$p: no key tables found in its documentation" >&2; exit 2; }
+      if ! diff=$(printf '%s\n' "$now" | diff data/claude/docs-keys.txt -); then
+        echo "$p: its documented keys changed (< built in, > now):"
+        printf '%s\n' "$diff" | grep '^[<>]'
+        behind=1
+      fi
+      continue ;;
     herdr) gh=herdrdev/herdr/releases/latest ;;
     vimium) gh=philc/vimium/tags ;; # tags only, no releases
     vscode) gh=microsoft/vscode/releases/latest ;;

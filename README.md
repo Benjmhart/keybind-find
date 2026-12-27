@@ -55,6 +55,7 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | Kakoune | its keys by mode (normal, goto, view, object, insert, prompt, user modes): Kakoune's built-in keys (2026.05.21's built in) with the running session's mappings on top, else your kakrc and autoload files' | none ([below](#kakoune)) |
 | helix | its keys in normal, select and insert mode: helix's default keymap for its version (25.01.1 and 25.07.1 built in) with your `config.toml` keys merged in | none ([below](#helix)) |
 | ncmpcpp | its keys: ncmpcpp's defaults (0.10.1's built in, the same since 0.9.2) with your `bindings` files on top | none ([below](#ncmpcpp)) |
+| Claude Code | its keys by where they work: its documented defaults (2.1.358's built in) with your `keybindings.json` on top, and the prompt's fixed keys (`!`, `@`, …) | none ([below](#claude-code)) |
 | herdr | herdr's defaults for its version, your `config.toml` and plugin commands | none |
 | tmux | the running server's `list-keys`, so your prefix and bindings, with each key's note | none |
 | GNU screen | its default command keys for its version (4.9 and 5.0 built in) with `/etc/screenrc` and your screenrc's `bind`, `bind -c` and `escape` on top | none ([below](#screen)) |
@@ -76,9 +77,9 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | espanso | `espanso match list`; picking a match types its trigger | none |
 | anything else | a sheet you write, or a script that prints one; a global sheet (`"provider": "*"`) lists things with no key, such as macros, that a pick runs (`"run": [argv]`) | [docs/sheets.md](docs/sheets.md) |
 
-nvim, vim, Emacs (and `emacsclient -t`), nano, micro, mc (and mcedit, mcview, mcdiff), yazi, ncmpcpp, ranger, lf, lazygit, nnn, Kakoune (`kak`), helix, herdr, tmux, zellij, screen, the shells and less are read when they are the program in the focused terminal window: alacritty, kitty, foot,
+nvim, vim, Emacs (and `emacsclient -t`), nano, micro, mc (and mcedit, mcview, mcdiff), yazi, ncmpcpp, ranger, lf, lazygit, nnn, Kakoune (`kak`), helix, Claude Code, herdr, tmux, zellij, screen, the shells and less are read when they are the program in the focused terminal window: alacritty, kitty, foot,
 WezTerm, st, xterm/uxterm, Ghostty, GNOME Terminal, Konsole, Xfce Terminal, urxvt or Terminator (by window class, or
-sway `app_id`, Hyprland `class`); nvim also inside a herdr, tmux or zellij pane or a screen window. When one terminal process runs several shells
+sway `app_id`, Hyprland `class`); nvim and Claude Code also inside a herdr, tmux or zellij pane or a screen window. When one terminal process runs several shells
 (tabs, splits, or several windows from one process: alacritty's daemon mode, `foot --server`, `urxvtd`; by default
 GNOME Terminal, Konsole, Xfce Terminal, WezTerm, Ghostty and Terminator), keybind-find finds the focused one on X11 when the
 terminal puts the window's id in each shell's environment (`WINDOWID`: Xfce Terminal, kitty, urxvt, alacritty), every
@@ -699,6 +700,28 @@ from keybind-find's environment (`HOME`, `XDG_CONFIG_HOME`), not ncmpcpp's. File
 its alternatives that can run where you are, so an alternative may do nothing on the current screen. keybind-find runs
 `ncmpcpp --version` (which doesn't connect to MPD) to check the installed ncmpcpp against 0.10.1 (see [Where the keys
 come from](#where-the-keys-come-from)).
+
+### Claude Code
+
+Over a Claude Code session, in a terminal or in the focused pane of herdr, tmux or zellij or screen's current window,
+keybind-find lists Claude Code's keys on Linux, grouped by the context they work in (`Chat`, `Transcript`, `Select`, …).
+Claude Code can't print its keys, so the defaults are those its [documentation](https://code.claude.com/docs/en/keybindings)
+gave for 2.1.358, less the actions it says need a newer version than the session runs. Your `keybindings.json` goes on
+top, from `$CLAUDE_CONFIG_DIR` (the session's own) or `~/.claude`: a key you bind leaves the action it had in that
+context, and `null` unbinds it; an action's other keys stay. An entry with an unknown context, action or key, or a key
+Claude Code won't rebind (ctrl+c, ctrl+d, ctrl+m, ctrl+[, ctrl+i, ctrl+h), or an action newer than the session, is left out
+and named in one line; if Claude Code can't read the file at all, the defaults are listed. A prompt key that can't run is
+not listed: a `Chat` key that `Global` binds too (`Global` wins), and one that starts a chord.
+
+`Global`, `Chat` and `Task` keys work at the prompt. The others are tagged with their context
+(`[claude_context=transcript]`), since keybind-find can't tell which menu or dialog is open. `Fixed` holds the prompt's
+own keys, which `keybindings.json` can't change: `!`, `@`, `/`, Escape twice, and line editing. Not listed: vim mode's
+keys, mouse wheel bindings, the keys of panes drawn by mods, and `cmd+k`, a macOS key. Your `keybindings.json` can add
+an action that has no key by default (`"meta+g": "command:compact"`), and it is listed as `Run /compact`.
+
+A session is recognised by its process name, `claude`. While your editor is open from the prompt (ctrl+g), Claude Code's
+keys are still the ones listed, except for nvim in herdr. In zellij, `keybindings.json` is looked for by keybind-find's
+own environment.
 
 ### yazi
 
@@ -1323,8 +1346,8 @@ keybind-find keys            # grab the keyboard, print each key you press in bi
 
 ### Where the keys come from
 
-For 25 programs keybind-find carries the default keys of one version, built in, and lays your config over them:
-alacritty, foot, GIMP, helix, herdr, Kakoune, kitty, Konsole, lazygit, lf, Midnight Commander, micro, nano, ncmpcpp, nnn,
+For 26 programs keybind-find carries the default keys of one version, built in, and lays your config over them:
+alacritty, Claude Code, foot, GIMP, helix, herdr, Kakoune, kitty, Konsole, lazygit, lf, Midnight Commander, micro, nano, ncmpcpp, nnn,
 Obsidian, qutebrowser, ranger, screen, Vimium, VS Code, Xfce Terminal, yazi, zathura and Zed. When a newer or older version is
 installed, its defaults may differ from the list. So fzf's header has one line for each such program in the list:
 
@@ -1334,7 +1357,7 @@ lazygit: 0.66.2 defaults built in (installed 0.66.2)
 
 The line is red when keybind-find has no defaults for the installed version (it used another version's and says
 which file to add, on stderr), or the installed version is unknown (`installed version unknown`: the program's version
-couldn't be read). A close enough version isn't red: screen's defaults serve every release of the same major.minor.
+couldn't be read). A close enough version isn't red: screen's defaults serve every release of the same major.minor, and so do Claude Code's.
 VS Code's, Zed's and alacritty's versions aren't checked (VS Code's CLI is too slow to run on every press; the other
 two have no check yet): `installed version not checked`. A program none of whose listed keys are the built-in
 defaults has no line: lf and qutebrowser when they answer (their own complete list), ranger with

@@ -57,8 +57,9 @@ Please report security problems privately, through GitHub's private vulnerabilit
     no display; it prints its version and exits before any window or D-Bus, though, as on every Konsole start, it may
     first rename old keys in `konsolerc`), `mc --version`, `ranger --version` (before any config is read), `ncmpcpp
     --version` (before connecting to MPD), `lf -version`, `gimp --version` (it prints its version and exits before
-    any window or plug-in), `inkscape --version` (it prints its version and exits before any window or document) and
-    `labwc --version` (it prints its version and exits while reading its options, before any config or display);
+    any window or plug-in), `inkscape --version` (it prints its version and exits before any window or document),
+    `labwc --version` (it prints its version and exits while reading its options, before any config or display) and
+    `claude --version` (only when the focused session's own version can't be read; it prints its version and exits);
   - the picker: `alacritty` with `fzf`, `fuzzel` or `dmenu`, or whatever program `KEYBIND_FIND_PICKER` names;
   - `notify-send` for errors under a hotkey.
 - **It has your qutebrowser run a script of its own.** Over a qutebrowser window, keybind-find writes a fixed Python
@@ -87,6 +88,9 @@ Please report security problems privately, through GitHub's private vulnerabilit
   of that `lf` or `lazygit` only, and that lazygit's `/proc/<pid>/exe`), and `/proc/<pid>/{comm,environ}` of the nnn in
   the focused terminal (its `NNN_PLUG` and `NNN_BMS` are shown, never run), and `/proc/<pid>/{comm,cmdline,environ,exe}`
   of the kak in the focused terminal (its session name and socket directory, and its config and runtime paths), and
+  `/proc/<pid>/{comm,environ,exe}` of the Claude Code session in the focused terminal (its version and which
+  `keybindings.json` it uses: that file in `$CLAUDE_CONFIG_DIR` or `~/.claude`, at most 1 MiB, only its keys and
+  actions used, nothing in it run), and
   `/proc/<pid>/{comm,fd,net/unix}` of the focused qutebrowser window's process (to find its IPC socket); the first 256
   bytes of the `qutebrowser` on PATH (its `#!` line); qutebrowser's `autoconfig.yml` (read by qutebrowser's own Python; a `config.py` beside it is only checked for, never read); GIMP's
   `shortcutsrc` (its `GIMP3_DIRECTORY` or `GIMP/3.N` config directory; the file is read whole, at most 4 MiB and a regular

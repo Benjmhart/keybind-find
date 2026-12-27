@@ -1,0 +1,23 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
+  "bindings": [
+    {"context": "Global", "bindings": {"ctrl+q": "app:toggleTranscript"}},
+    {
+      "context": "Chat",
+      "bindings": {
+        "enter": "chat:newline",
+        "option+return": "chat:submit",
+        "meta+G": "command:compact",
+        "control+a": "chat:stash",
+        "ctrl+x ctrl+k": null,
+        "ctrl+g": "chat:nope",
+        "ctrl+c": "chat:cancel",
+        "hyper+x": "chat:cancel"
+      }
+    },
+    {"context": "Task", "bindings": {"ctrl+b": null}},
+    {"context": "MessageSelector", "bindings": {"cmd+K": "select:first"}},
+    {"context": "Pane", "bindings": {"ctrl+w": "pane:close"}},
+    {"context": "Nowhere", "bindings": {"x": "app:redraw"}}
+  ]
+}

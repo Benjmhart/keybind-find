@@ -1,0 +1,220 @@
+# Claude Code's default keys on Linux, read by keybind-find's claude provider.
+# Source: the action tables of https://code.claude.com/docs/en/keybindings and, for `fixed`, the tables of
+# https://code.claude.com/docs/en/interactive-mode, read 2026-12-27 (Claude Code 2.1.358). The descriptions are ours.
+# Keys are in Claude Code's own notation, `meta` written `alt`. `since`: the first version with the action, where the
+# docs name one (permissionPrompt:reportUnwanted: its second key's; the first came in 2.1.335). `keys = []`: unbound, listed so that a user's key for it is described. Left out: mouse wheel keys, and
+# chat:clearScreen's cmd+k, a macOS key a window manager may own here. `skip`: contexts only a mod's own pane or band
+# uses. `fixed`: keys keybindings.json can't change.
+# ci/outdated-defaults.sh compares docs-keys.txt, the tables' first two columns, with the live page.
+claude_version = "2.1.358"
+skip = ["AbovePrompt", "AbovePromptInput", "AbovePromptSelect", "Pane", "PaneField"]
+fixed = [
+  { key = "/", desc = "Run a command or skill (at the start of the prompt)" },
+  { key = "!", desc = "Run a shell command (at the start of the prompt)" },
+  { key = "@", desc = "Mention a file" },
+  { key = ":", desc = "Insert an emoji by name" },
+  { key = "?", desc = "Show the shortcuts (in an empty prompt)" },
+  { key = "escape escape", desc = "Clear the draft, or rewind when the prompt is empty" },
+  { key = "ctrl+a", desc = "Go to the start of the line" },
+  { key = "ctrl+e", desc = "Go to the end of the line" },
+  { key = "ctrl+k", desc = "Delete to the end of the line" },
+  { key = "ctrl+u", desc = "Delete to the start of the line" },
+  { key = "ctrl+w", desc = "Delete the previous word" },
+  { key = "ctrl+y", desc = "Paste deleted text" },
+  { key = "alt+y", desc = "Cycle through deleted texts (after ctrl+y)" },
+  { key = "alt+b", desc = "Back a word" },
+  { key = "alt+f", desc = "Forward a word" },
+  { key = "alt+d", desc = "Delete the next word" },
+  { key = "ctrl+z", desc = "Suspend Claude Code" },
+]
+
+[contexts.Global]
+"app:interrupt" = { keys = ["ctrl+c"], desc = "Cancel the current operation" }
+"app:exit" = { keys = ["ctrl+d"], desc = "Exit Claude Code (press twice)" }
+"app:redraw" = { keys = [], desc = "Redraw the screen" }
+"app:toggleTodos" = { keys = ["ctrl+t"], desc = "Show or hide Claude's to-do list" }
+"app:toggleTranscript" = { keys = ["ctrl+o"], desc = "Open or close the transcript" }
+"app:openArtifact" = { keys = ["ctrl+]"], desc = "Reopen the latest artifact" }
+"app:toggleReplTab" = { keys = [], desc = "Open or close the diff panel" }
+"app:diffFileListUp" = { keys = ["ctrl+up", "alt+up"], desc = "Scroll the diff panel's file list up" }
+"app:diffFileListDown" = { keys = ["ctrl+down", "alt+down"], desc = "Scroll the diff panel's file list down" }
+"app:toggleDiffNoiseFilter" = { keys = [], desc = "Show or hide test and generated files in the diff panel" }
+"app:toggleDiffPreSession" = { keys = [], desc = "Show or hide changes from before this session in the diff panel" }
+
+[contexts.Chat]
+"history:search" = { keys = ["ctrl+r"], desc = "Search prompt history" }
+"history:previous" = { keys = ["up"], desc = "Previous prompt in history" }
+"history:next" = { keys = ["down"], desc = "Next prompt in history" }
+"chat:cancel" = { keys = ["escape"], desc = "Cancel the current input" }
+"chat:clearInput" = { keys = ["ctrl+l"], desc = "Redraw the screen, keeping input and conversation" }
+"chat:clearScreen" = { keys = [], desc = "Redraw the screen, keeping input and conversation" }
+"chat:killAgents" = { keys = ["ctrl+x ctrl+k"], desc = "Stop all background subagents" }
+"chat:cycleMode" = { keys = ["shift+tab"], desc = "Switch permission mode" }
+"chat:modelPicker" = { keys = ["alt+p"], desc = "Choose the model" }
+"chat:increaseEffort" = { keys = ["shift+up", "ctrl+x =", "ctrl+x ctrl+="], desc = "Raise the effort level" }
+"chat:decreaseEffort" = { keys = ["shift+down", "ctrl+x -", "ctrl+x ctrl+-", "ctrl+x ctrl+_"], desc = "Lower the effort level" }
+"chat:fastMode" = { keys = ["alt+o"], desc = "Turn fast mode on or off" }
+"chat:thinkingToggle" = { keys = ["alt+t"], desc = "Turn extended thinking on or off" }
+"chat:workflowKeywordToggle" = { keys = ["alt+w"], desc = "Dismiss or restore the ultracode keyword in the prompt" }
+"chat:submit" = { keys = ["enter"], desc = "Send the message" }
+"chat:queueSubmit" = { keys = ["ctrl+x enter"], desc = "Queue the message until Claude is done", since = "2.1.247" }
+"chat:sendNow" = { keys = ["ctrl+enter", "ctrl+x ctrl+s"], desc = "Send queued messages and the draft now", since = "2.1.275" }
+"chat:newline" = { keys = ["ctrl+j"], desc = "Insert a new line" }
+"chat:undo" = { keys = ["ctrl+_", "ctrl+shift+-"], desc = "Undo the last edit" }
+"chat:externalEditor" = { keys = ["ctrl+g", "ctrl+x ctrl+e"], desc = "Edit the prompt in your editor" }
+"chat:stash" = { keys = ["ctrl+s"], desc = "Stash the prompt, or bring it back" }
+"chat:imagePaste" = { keys = ["ctrl+v"], desc = "Paste an image from the clipboard" }
+"abovePrompt:toggle" = { keys = ["ctrl+x ctrl+a"], desc = "Collapse or expand the band mods draw above the prompt", since = "2.1.260" }
+"abovePrompt:focus" = { keys = ["ctrl+x tab"], desc = "Move to the band above the prompt, then to each open pane", since = "2.1.260" }
+"voice:pushToTalk" = { keys = ["space"], desc = "Dictate a prompt (when voice dictation is on)" }
+
+[contexts.Autocomplete]
+"autocomplete:accept" = { keys = ["tab"], desc = "Accept the suggestion" }
+"autocomplete:dismiss" = { keys = ["escape"], desc = "Close the suggestions" }
+"autocomplete:previous" = { keys = ["up"], desc = "Previous suggestion" }
+"autocomplete:next" = { keys = ["down"], desc = "Next suggestion" }
+
+[contexts.Confirmation]
+"confirm:yes" = { keys = ["enter"], desc = "Confirm" }
+"confirm:no" = { keys = ["escape"], desc = "Decline" }
+"confirm:previous" = { keys = ["up"], desc = "Previous option" }
+"confirm:next" = { keys = ["down"], desc = "Next option" }
+"confirm:nextField" = { keys = ["tab"], desc = "Turn fast mode on or off (in the /fast dialog)" }
+"confirm:toggle" = { keys = ["space"], desc = "Toggle the selection" }
+"confirm:cycleMode" = { keys = ["shift+tab"], desc = "Close the comment field, or allow with the next permission mode" }
+
+[contexts.PermissionPrompt]
+"permissionPrompt:reportUnwanted" = { keys = ["ctrl+x r", "ctrl+x ctrl+r"], desc = "Report the permission prompt as unwanted", since = "2.1.337" }
+"permissionPrompt:allowBlocked" = { keys = ["ctrl+x y"], desc = "Allow the command auto mode blocked", since = "2.1.345" }
+"permissionPrompt:allowBlockedOnce" = { keys = ["ctrl+x o"], desc = "Allow the command auto mode blocked, once", since = "2.1.345" }
+
+[contexts.Transcript]
+"transcript:toggleShowAll" = { keys = ["ctrl+e"], desc = "Show or hide all content" }
+"transcript:exit" = { keys = ["q", "ctrl+c", "escape"], desc = "Close the transcript" }
+
+[contexts.HistorySearch]
+"historySearch:next" = { keys = ["ctrl+r"], desc = "Next match" }
+"historySearch:accept" = { keys = ["escape", "tab"], desc = "Put the match in the prompt" }
+"historySearch:cancel" = { keys = ["ctrl+c"], desc = "Cancel the search" }
+"historySearch:execute" = { keys = ["enter"], desc = "Run the match" }
+"historySearch:cycleScope" = { keys = ["ctrl+s"], desc = "Search this session, project or everywhere" }
+
+[contexts.Task]
+"task:background" = { keys = ["ctrl+b", "ctrl+x ctrl+b"], desc = "Move the running task to the background" }
+
+[contexts.ThemePicker]
+"theme:toggleSyntaxHighlighting" = { keys = ["ctrl+t"], desc = "Turn syntax highlighting on or off" }
+"theme:editCustom" = { keys = ["ctrl+e"], desc = "Edit the custom theme" }
+
+[contexts.Help]
+"help:dismiss" = { keys = ["escape"], desc = "Close the help" }
+
+[contexts.Tabs]
+"tabs:next" = { keys = ["tab", "right"], desc = "Next tab" }
+"tabs:previous" = { keys = ["shift+tab", "left"], desc = "Previous tab" }
+
+[contexts.Attachments]
+"attachments:next" = { keys = ["right"], desc = "Next attachment" }
+"attachments:previous" = { keys = ["left"], desc = "Previous attachment" }
+"attachments:remove" = { keys = ["backspace", "delete"], desc = "Remove the attachment" }
+"attachments:exit" = { keys = ["down", "escape"], desc = "Leave the attachments" }
+
+[contexts.Footer]
+"footer:next" = { keys = ["right"], desc = "Next footer item" }
+"footer:previous" = { keys = ["left"], desc = "Previous footer item" }
+"footer:up" = { keys = ["up", "ctrl+p"], desc = "Up in the footer" }
+"footer:down" = { keys = ["down", "ctrl+n"], desc = "Down in the footer" }
+"footer:openSelected" = { keys = ["enter"], desc = "Open the footer item" }
+"footer:clearSelection" = { keys = ["escape"], desc = "Leave the footer" }
+"footer:close" = { keys = ["x"], desc = "Stop the selected agent or workflow, or dismiss its row" }
+
+[contexts.DiffDialog]
+"diff:dismiss" = { keys = ["escape"], desc = "Close the diff viewer, or go back to its file list" }
+"diff:previousSource" = { keys = ["left"], desc = "Previous diff source" }
+"diff:nextSource" = { keys = ["right"], desc = "Next diff source" }
+"diff:previousFile" = { keys = ["up", "k"], desc = "Previous file, or scroll up a line" }
+"diff:nextFile" = { keys = ["down", "j"], desc = "Next file, or scroll down a line" }
+"diff:viewDetails" = { keys = [], desc = "Open the file's diff (old name of select:accept)" }
+"diff:back" = { keys = [], desc = "Go back in the diff viewer" }
+"scroll:pageUp" = { keys = ["pageup"], desc = "Scroll up half a page" }
+"scroll:pageDown" = { keys = ["pagedown"], desc = "Scroll down half a page" }
+"scroll:fullPageUp" = { keys = ["shift+space", "b"], desc = "Scroll up a page" }
+"scroll:fullPageDown" = { keys = ["space"], desc = "Scroll down a page" }
+"scroll:top" = { keys = ["g", "home"], desc = "Go to the top" }
+"scroll:bottom" = { keys = ["shift+g", "end"], desc = "Go to the bottom" }
+
+[contexts.DiffPanel]
+"app:cycleDiffBase" = { keys = ["ctrl+x b"], desc = "Compare with this session, uncommitted or branch", since = "2.1.260" }
+
+[contexts.ModelPicker]
+"modelPicker:decreaseEffort" = { keys = ["left"], desc = "Lower the effort level" }
+"modelPicker:increaseEffort" = { keys = ["right"], desc = "Raise the effort level" }
+"modelPicker:thisSessionOnly" = { keys = ["s"], desc = "Use the model for this session only" }
+
+[contexts.EffortSlider]
+"effortSlider:decreaseEffort" = { keys = ["left"], desc = "Lower the effort level", since = "2.1.284" }
+"effortSlider:increaseEffort" = { keys = ["right"], desc = "Raise the effort level", since = "2.1.284" }
+"effortSlider:toggleUltracode" = { keys = ["tab"], desc = "Turn ultracode on or off for this session", since = "2.1.284" }
+"effortSlider:thisSessionOnly" = { keys = ["s"], desc = "Use the effort level for this session only", since = "2.1.257" }
+
+[contexts.Select]
+"select:next" = { keys = ["down", "j", "ctrl+n"], desc = "Next option" }
+"select:previous" = { keys = ["up", "k", "ctrl+p"], desc = "Previous option" }
+"select:pageUp" = { keys = ["pageup"], desc = "Up a page of options" }
+"select:pageDown" = { keys = ["pagedown"], desc = "Down a page of options" }
+"select:first" = { keys = ["home"], desc = "First option" }
+"select:last" = { keys = ["end"], desc = "Last option" }
+"select:accept" = { keys = ["enter"], desc = "Accept the option" }
+"select:cancel" = { keys = ["escape"], desc = "Cancel" }
+
+[contexts.Plugin]
+"plugin:toggle" = { keys = ["space"], desc = "Select or deselect the plugin" }
+"plugin:install" = { keys = ["i"], desc = "Install the selected plugins" }
+"plugin:favorite" = { keys = ["f"], desc = "Mark the plugin as a favorite" }
+
+[contexts.Settings]
+"settings:search" = { keys = ["/"], desc = "Search the settings" }
+"settings:periodDay" = { keys = ["d"], desc = "Show the last 24 hours of usage" }
+"settings:periodWeek" = { keys = ["w"], desc = "Show the last 7 days of usage" }
+"settings:sortByTokens" = { keys = ["t"], desc = "Sort the skills by token count" }
+"settings:retry" = { keys = ["r"], desc = "Load the usage data again" }
+"settings:fixUsage" = { keys = ["f"], desc = "Send the session the usage recommendations", since = "2.1.305" }
+"select:accept" = { keys = ["enter", "space"], desc = "Change the setting, or open its menu" }
+"confirm:no" = { keys = ["escape"], desc = "Close the settings" }
+
+[contexts.Agents]
+"agents:switchView" = { keys = ["ctrl+s"], desc = "Group sessions by state or directory", since = "2.1.257" }
+"agents:togglePin" = { keys = ["ctrl+t"], desc = "Pin or unpin the session", since = "2.1.257" }
+"agents:find" = { keys = ["ctrl+f"], desc = "Find sessions by name", since = "2.1.288" }
+"agents:rename" = { keys = ["ctrl+r"], desc = "Rename the session", since = "2.1.288" }
+"agents:previousGroup" = { keys = ["ctrl+up", "alt+up"], desc = "Previous group", since = "2.1.288" }
+"agents:nextGroup" = { keys = ["ctrl+down", "alt+down"], desc = "Next group", since = "2.1.288" }
+
+[contexts.Scroll]
+"scroll:lineUp" = { keys = [], desc = "Scroll up a line" }
+"scroll:lineDown" = { keys = [], desc = "Scroll down a line" }
+"scroll:pageUp" = { keys = ["pageup"], desc = "Scroll up half a page" }
+"scroll:pageDown" = { keys = ["pagedown"], desc = "Scroll down half a page" }
+"scroll:top" = { keys = ["ctrl+home"], desc = "Go to the start of the conversation" }
+"scroll:bottom" = { keys = ["ctrl+end"], desc = "Go to the latest message and follow it" }
+"scroll:halfPageUp" = { keys = [], desc = "Scroll up half a page" }
+"scroll:halfPageDown" = { keys = [], desc = "Scroll down half a page" }
+"scroll:fullPageUp" = { keys = [], desc = "Scroll up a page" }
+"scroll:fullPageDown" = { keys = [], desc = "Scroll down a page" }
+"selection:copy" = { keys = ["ctrl+shift+c"], desc = "Copy the selected text" }
+"selection:clear" = { keys = [], desc = "Clear the selection", since = "2.1.234" }
+"selection:extendLeft" = { keys = ["shift+left"], desc = "Extend the selection left" }
+"selection:extendRight" = { keys = ["shift+right"], desc = "Extend the selection right" }
+"selection:extendUp" = { keys = ["shift+up"], desc = "Extend the selection up" }
+"selection:extendDown" = { keys = ["shift+down"], desc = "Extend the selection down" }
+"selection:extendLineStart" = { keys = ["shift+home"], desc = "Extend the selection to the start of the line" }
+"selection:extendLineEnd" = { keys = ["shift+end"], desc = "Extend the selection to the end of the line" }
+"selection:openLink" = { keys = ["ctrl+]"], desc = "Open the link under the cursor", since = "2.1.348" }
+
+# Takes the Select actions; its old action names still work (docs: "Message selector actions").
+[contexts.MessageSelector]
+"messageSelector:up" = { keys = [], desc = "Previous message" }
+"messageSelector:down" = { keys = [], desc = "Next message" }
+"messageSelector:top" = { keys = [], desc = "First message" }
+"messageSelector:bottom" = { keys = [], desc = "Last message" }
+"messageSelector:select" = { keys = [], desc = "Pick the message" }

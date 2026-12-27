@@ -7,6 +7,7 @@ mod alacritty;
 mod alacritty_defaults;
 mod awesome;
 mod cinnamon;
+mod claude;
 mod emacs;
 mod espanso;
 mod foot;
@@ -134,6 +135,7 @@ pub const KNOWN: &[&str] = &[
     "cinnamon",
     "mate",
     "qtile",
+    "claude",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -144,6 +146,7 @@ const ALACRITTY_DEFAULTS: &str = "0.17.0";
 /// The sheet of provider `name`, and where its keys came from when they include built-in defaults.
 pub fn sheet(name: &str, ctx: &Context) -> anyhow::Result<(Sheet, Option<Source>)> {
     match name {
+        "claude" => claude::sheet(),
         "foot" => foot::sheet(),
         "gimp" => gimp::sheet(),
         "helix" => helix::sheet(),
