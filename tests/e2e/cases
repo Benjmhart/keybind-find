@@ -193,6 +193,15 @@ print("qutebrowser:%d, no comma l" % sum(map(len, s["binds"].values())))' \
   x emacsclient-t  "i3 emacs"   "emacs|ctrl+c j|kill-buffer"        -- xterm -e emacsclient -t /tmp/e2e.c
   x screen         "i3 screen"  "screen|ctrl+a shift+x|quit"        -- xterm -e screen
   x tmux           "i3 tmux"    "tmux|ctrl+b X|kill-server"         -- xterm -e tmux
+  # Claude Code needs a sign-in and the network, so a stand-in with its process name: found in the terminal and in tmux's
+  # pane, its keybindings.json only where the session's own CLAUDE_CONFIG_DIR says (the environ read).
+  if wanted claude || wanted claude-tmux; then
+    cc_tmp=$(mktemp -d); cp /usr/bin/sleep "$cc_tmp/claude"
+    echo '{"bindings": [{"context": "Global", "bindings": {"ctrl+q": "app:toggleTranscript"}}]}' > "$cc_tmp/keybindings.json"
+    x claude       "i3 claude"      "claude|ctrl+q|Open or close the transcript" -- xterm -e env CLAUDE_CONFIG_DIR="$cc_tmp" "$cc_tmp/claude" 600
+    x claude-tmux  "i3 tmux claude" "claude|ctrl+q|Open or close the transcript" -- xterm -e tmux new "CLAUDE_CONFIG_DIR=$cc_tmp exec $cc_tmp/claude 600"
+    tmux kill-server 2>/dev/null; rm -rf "$cc_tmp"
+  fi
   # Alt as ESC: by default xterm sets the eighth bit instead (Alt+y types `ù`), which zellij doesn't read as Alt.
   x zellij         "i3 zellij"  "zellij|alt+y|NewTab|input_mode=normal" -- xterm -xrm 'XTerm*metaSendsEscape: true' -e zellij
   # nvim in zellij's one pane, from `zellij action list-clients`. The zellij case's server goes first, gone before the

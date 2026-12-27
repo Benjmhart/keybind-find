@@ -561,7 +561,7 @@ fn combo(s: &str) -> Option<String> {
     Some(chord(&mods, &keysym))
 }
 
-fn punctuation(c: char) -> Option<&'static str> {
+pub(super) fn punctuation(c: char) -> Option<&'static str> {
     Some(match c {
         '?' => "question",
         '[' => "bracketleft",

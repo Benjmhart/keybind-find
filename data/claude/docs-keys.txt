@@ -1,0 +1,159 @@
+`app:interrupt` Ctrl+C
+`app:exit` Ctrl+D
+`app:redraw` (unbound)
+`app:toggleTodos` Ctrl+T
+`app:toggleTranscript` Ctrl+O
+`app:openArtifact` Ctrl+]
+`history:search` Ctrl+R
+`history:previous` Up
+`history:next` Down
+`chat:cancel` Escape
+`chat:clearInput` Ctrl+L
+`chat:clearScreen` Cmd+K
+`chat:killAgents` Ctrl+X Ctrl+K
+`chat:cycleMode` Shift+Tab\*
+`chat:modelPicker` Meta+P
+`chat:increaseEffort` Shift+Up, Ctrl+X =, Ctrl+X Ctrl+=
+`chat:decreaseEffort` Shift+Down, Ctrl+X -, Ctrl+X Ctrl+-, Ctrl+X Ctrl+\_
+`chat:fastMode` Meta+O
+`chat:thinkingToggle` Meta+T
+`chat:workflowKeywordToggle` Meta+W
+`chat:submit` Enter
+`chat:queueSubmit` Ctrl+X Enter
+`chat:sendNow` Ctrl+Enter, Ctrl+X Ctrl+S
+`chat:newline` Ctrl+J
+`chat:undo` Ctrl+\_, Ctrl+Shift+-
+`chat:externalEditor` Ctrl+G, Ctrl+X Ctrl+E
+`chat:stash` Ctrl+S
+`chat:imagePaste` Ctrl+V (Alt+V on Windows and WSL)
+`command:<name>` (unbound)
+`autocomplete:accept` Tab
+`autocomplete:dismiss` Escape
+`autocomplete:previous` Up
+`autocomplete:next` Down
+`confirm:yes` Enter
+`confirm:no` Escape
+`confirm:previous` Up
+`confirm:next` Down
+`confirm:nextField` Tab
+`confirm:previousField` (unbound)
+`confirm:toggle` Space
+`confirm:cycleMode` Shift+Tab\*
+`permission:toggleDebug` (unbound)
+`permissionPrompt:reportUnwanted` Ctrl+X R, Ctrl+X Ctrl+R
+`permissionPrompt:allowBlocked` Ctrl+X Y
+`permissionPrompt:allowBlockedOnce` Ctrl+X O
+`transcript:toggleShowAll` Ctrl+E
+`transcript:exit` q, Ctrl+C, Escape
+`historySearch:next` Ctrl+R
+`historySearch:accept` Escape, Tab
+`historySearch:cancel` Ctrl+C
+`historySearch:execute` Enter
+`historySearch:cycleScope` Ctrl+S
+`task:background` Ctrl+B, Ctrl+X Ctrl+B
+`theme:toggleSyntaxHighlighting` Ctrl+T
+`theme:editCustom` Ctrl+E
+`help:dismiss` Escape
+`tabs:next` Tab, Right
+`tabs:previous` Shift+Tab, Left
+`attachments:next` Right
+`attachments:previous` Left
+`attachments:remove` Backspace, Delete
+`attachments:exit` Down, Escape
+`footer:next` Right
+`footer:previous` Left
+`footer:up` Up, Ctrl+P
+`footer:down` Down, Ctrl+N
+`footer:openSelected` Enter
+`footer:clearSelection` Escape
+`footer:close` x
+`footer:dismiss` (unbound)
+`diff:dismiss` Escape
+`diff:previousSource` Left
+`diff:nextSource` Right
+`diff:previousFile` Up, K
+`diff:nextFile` Down, J
+`diff:back` (unbound)
+`scroll:pageUp` PageUp
+`scroll:pageDown` PageDown
+`scroll:fullPageUp` Shift+Space, B
+`scroll:fullPageDown` Space
+`scroll:top` G, Home
+`scroll:bottom` Shift+G, End
+`app:toggleReplTab` (unbound)
+`app:cycleDiffBase` Ctrl+X B
+`app:diffFileListUp` Ctrl+Up, Meta+Up
+`app:diffFileListDown` Ctrl+Down, Meta+Down
+`app:toggleDiffNoiseFilter` (unbound)
+`app:toggleDiffPreSession` (unbound)
+`modelPicker:decreaseEffort` Left
+`modelPicker:increaseEffort` Right
+`modelPicker:thisSessionOnly` s
+`effortSlider:decreaseEffort` Left
+`effortSlider:increaseEffort` Right
+`effortSlider:toggleUltracode` Tab
+`effortSlider:thisSessionOnly` s
+`select:next` Down, J, Ctrl+N
+`select:previous` Up, K, Ctrl+P
+`select:pageUp` PageUp
+`select:pageDown` PageDown
+`select:first` Home
+`select:last` End
+`select:accept` Enter
+`select:cancel` Escape
+`plugin:toggle` Space
+`plugin:install` I
+`plugin:favorite` F
+`abovePrompt:toggle` Ctrl+X Ctrl+A
+`abovePrompt:focus` Ctrl+X Tab
+`abovePrompt:next` Tab
+`abovePrompt:previous` Shift+Tab
+`abovePrompt:press` Enter
+`abovePrompt:leave` Escape
+`abovePrompt:highlightNext` Down
+`abovePrompt:highlightPrevious` Up
+`pane:scrollUp` Up
+`pane:scrollDown` Down
+`pane:pageUp` PageUp
+`pane:pageDown` PageDown
+`pane:top` Home
+`pane:bottom` End
+`pane:grow` Ctrl+X Left, Ctrl+X Up
+`pane:shrink` Ctrl+X Right, Ctrl+X Down
+`pane:close` Ctrl+X X
+`pane:next` (unbound)
+`pane:previous` (unbound)
+`settings:search` /
+`settings:periodDay` D
+`settings:periodWeek` W
+`settings:sortByTokens` T
+`settings:retry` R
+`settings:fixUsage` F
+`select:accept` Enter, Space
+`confirm:no` Escape
+`agents:switchView` Ctrl+S
+`agents:togglePin` Ctrl+T
+`agents:find` Ctrl+F
+`agents:rename` Ctrl+R
+`agents:previousGroup` Ctrl+Up, Meta+Up
+`agents:nextGroup` Ctrl+Down, Meta+Down
+`voice:pushToTalk` Space
+`scroll:lineUp` `wheelup`
+`scroll:lineDown` `wheeldown`
+`scroll:pageUp` PageUp
+`scroll:pageDown` PageDown
+`scroll:top` Ctrl+Home
+`scroll:bottom` Ctrl+End
+`scroll:halfPageUp` (unbound)
+`scroll:halfPageDown` (unbound)
+`scroll:fullPageUp` (unbound)
+`scroll:fullPageDown` (unbound)
+`selection:copy` Ctrl+Shift+C / Cmd+C
+`selection:clear` (unbound)
+`selection:extendLeft` Shift+Left
+`selection:extendRight` Shift+Right
+`selection:extendUp` Shift+Up
+`selection:extendDown` Shift+Down
+`selection:extendLineStart` Shift+Home
+`selection:extendLineEnd` Shift+End
+`selection:openLink` Ctrl+]
