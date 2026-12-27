@@ -1,32 +1,45 @@
 #!/bin/sh
-# Lists the programs whose built-in defaults (data/<program>/<version>) are older than Arch's package. Exits 1 when any
-# is. Needs curl, jq and the network (archlinux.org); run by hand, not in CI: a new upstream release isn't a failure.
+# Lists the programs whose built-in defaults (data/<program>/<version>) are older than the current release: Arch's
+# package, or the GitHub release or tag of a program Arch has no package of. Exits 1 when any is, 2 when a version can't
+# be read. Needs curl, jq and the network (archlinux.org, api.github.com); run by hand or from a timer, not in CI: a new
+# upstream release isn't a failure.
 #
 #   sh ci/outdated-defaults.sh
 set -eu
 cd "$(dirname "$0")/.."
 
+get() { curl -fsS --retry 3 --retry-all-errors "$1"; }
+
 behind=0
 for d in data/*/; do
-  p=$(basename "$d")
+  p=$(basename "$d") pkg='' gh=''
   case $p in
-    herdr | vimium | vscode) echo "$p: not checked, no Arch package of the same program"; continue ;;
+    herdr) gh=herdrdev/herdr/releases/latest ;;
+    vimium) gh=philc/vimium/tags ;; # tags only, no releases
+    vscode) gh=microsoft/vscode/releases/latest ;;
     keysyms | sheets) continue ;; # not a program's versioned defaults
     xfce4_terminal) pkg=xfce4-terminal ;;
     *) pkg=$p ;;
   esac
   # The newest name in data/<program>/, less its extension and lf's `r`.
   have=$(find "$d" -mindepth 1 -maxdepth 1 -exec basename {} \; | sed -E 's/\.[a-z]+$//; s/^r//' | sort -Vu | tail -1)
-  # On its own line, so a failed request stops the script instead of reading as "no package".
-  json=$(curl -fsS --retry 3 --retry-all-errors "https://archlinux.org/packages/search/json/?name=$pkg")
-  arch=$(printf '%s' "$json" | jq -r '[.results[] | select(.repo | test("testing|staging") | not)][0].pkgver // empty')
-  [ -n "$arch" ] || { echo "$p: Arch has no package $pkg" >&2; exit 2; }
+  # Each request on its own line, so a failed one stops the script instead of reading as "no version".
+  if [ -n "$gh" ]; then
+    from=upstream
+    json=$(get "https://api.github.com/repos/$gh") || exit 2
+    now=$(printf '%s' "$json" | jq -r 'if type == "array" then .[].name else .tag_name end' | sed -nE 's/^v?([0-9.]+)$/\1/p' | sort -V | tail -1)
+  else
+    from=Arch
+    json=$(get "https://archlinux.org/packages/search/json/?name=$pkg") || exit 2
+    now=$(printf '%s' "$json" | jq -r '[.results[] | select(.repo | test("testing|staging") | not)][0].pkgver // empty')
+  fi
+  [ -n "$now" ] || { echo "$p: no version found (${pkg:-$gh})" >&2; exit 2; }
   # screen.rs takes every 5.0.x as 5.0.
-  [ "$p" != screen ] || { have=${have%.*}; arch=${arch%.*}; }
-  if [ "$have" != "$arch" ] && [ "$(printf '%s\n%s\n' "$have" "$arch" | sort -V | tail -1)" = "$arch" ]; then
-    echo "$p: built in $have, Arch has $arch"
+  [ "$p" != screen ] || { have=${have%.*}; now=${now%.*}; }
+  if [ "$have" != "$now" ] && [ "$(printf '%s\n%s\n' "$have" "$now" | sort -V | tail -1)" = "$now" ]; then
+    echo "$p: built in $have, $from has $now"
     behind=1
   fi
 done
-[ "$behind" = 1 ] || echo "every checked program's defaults are current"
+[ "$behind" = 1 ] || echo "every program's defaults are current"
 exit "$behind"
