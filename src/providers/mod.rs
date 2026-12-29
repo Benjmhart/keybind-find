@@ -42,6 +42,7 @@ mod nvim;
 mod obsidian;
 mod openbox;
 mod opencode;
+mod pi;
 mod pinned;
 mod qtile;
 mod qutebrowser;
@@ -138,6 +139,7 @@ pub const KNOWN: &[&str] = &[
     "qtile",
     "claude",
     "opencode",
+    "pi",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -150,6 +152,7 @@ pub fn sheet(name: &str, ctx: &Context) -> anyhow::Result<(Sheet, Option<Source>
     match name {
         "claude" => claude::sheet(),
         "opencode" => opencode::sheet(),
+        "pi" => pi::sheet(),
         "foot" => foot::sheet(),
         "gimp" => gimp::sheet(),
         "helix" => helix::sheet(),

@@ -63,6 +63,20 @@ pub(crate) fn source(defaults: &str, installed: Option<&str>, mismatch: bool) ->
     }
 }
 
+/// For a program whose keys change in a few places at most between patch releases: another major or minor version is a
+/// mismatch, and an unknown one isn't checked.
+pub(crate) fn source_by_minor(defaults: &str, installed: Option<&str>) -> Source {
+    let Some(installed) = installed else {
+        return Source::unchecked(defaults);
+    };
+    let minor = |v: &str| parse_version(v).map(|p| p.into_iter().take(2).collect::<Vec<_>>());
+    source(
+        defaults,
+        Some(installed),
+        minor(installed) != minor(defaults),
+    )
+}
+
 /// `select` for a provider with one pin, `pin`, by a version probe: `cmd` (the program from `PATH` and its version
 /// flag) run with `LC_ALL=C`, no mise auto-install, then `setup` (a test seam), for `VERSION_TIMEOUT`; its stdout read
 /// by `version_of`. A probe that fails in any way is an unknown version. The note and the `Source`.
