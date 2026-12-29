@@ -8,6 +8,7 @@ All notable changes to keybind-find are listed here. The format follows
 ### Added
 
 - Claude Code: its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its documented defaults with your `keybindings.json` on top, each menu's and dialog's keys tagged with where they work (`[claude_context=transcript]`), and the prompt's fixed keys (`!`, `@`, …).
+- opencode 2: its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its default table (2.7.0) with your `cli.json` keybinds on top, `<leader>` written out, and a dialog's or viewer's keys tagged with where they work (`[opencode_context=dialog]`).
 
 ## [1.5.5] - 2026-12-27
 

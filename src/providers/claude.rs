@@ -10,7 +10,6 @@ use anyhow::Context as _;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -79,12 +78,7 @@ struct Block {
 }
 
 pub fn sheet() -> anyhow::Result<(Sheet, Option<Source>)> {
-    let dir = crate::context::editor_pid()
-        .map(|p| PathBuf::from(format!("/proc/{p}")))
-        .filter(|d| {
-            std::fs::read_to_string(d.join("comm"))
-                .is_ok_and(|c| crate::context::is_claude(c.trim_end()))
-        });
+    let dir = crate::context::agent_dir("claude");
     let version = dir.as_deref().and_then(running_version).or_else(|| {
         let mut cmd = Command::new("claude");
         cmd.arg("--version").env("MISE_NOT_FOUND_AUTO_INSTALL", "0");
@@ -124,20 +118,8 @@ fn version_of(text: &str) -> Option<String> {
 /// `keybindings.json` in `$CLAUDE_CONFIG_DIR`, else `~/.claude`: by the environment of the session at `dir`
 /// (`/proc/<pid>`) when it can be read, else by keybind-find's own.
 fn config_file(dir: Option<&Path>, own: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    let session = dir
-        .and_then(|d| std::fs::read(d.join("environ")).ok())
-        .filter(|e| !e.is_empty());
-    let var = |k: &str| {
-        match &session {
-            Some(e) => e
-                .split(|b| *b == 0)
-                .find_map(|kv| kv.strip_prefix(k.as_bytes())?.strip_prefix(b"="))
-                .map(|v| OsString::from_vec(v.to_vec())),
-            None => own(k),
-        }
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-    };
+    let env = super::session_env(dir, own);
+    let var = |k: &str| env(k).map(PathBuf::from);
     let dir = var("CLAUDE_CONFIG_DIR").or_else(|| Some(var("HOME")?.join(".claude")))?;
     Some(dir.join("keybindings.json"))
 }

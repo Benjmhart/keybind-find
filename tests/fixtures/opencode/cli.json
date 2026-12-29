@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  // A made-up file: comments and trailing commas are allowed.
+  "keybinds": {
+    "leader": "ctrl+o",
+    "session.list": "alt+l,<leader>enter",
+    "model.list": "none",
+    "agent.list": false,
+    "command.palette.show": ["f1", "none", { "name": "p", "ctrl": true, "meta": true }],
+    "help.show": { "key": "f2", "preventDefault": false },
+    "no.such": "f3",
+    "session.compact": "ctrl+a ctrl+b",
+  },
+}

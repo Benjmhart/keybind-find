@@ -114,7 +114,7 @@ fn add_sxhkd(
     providers.insert(usize::from(after_wm), "sxhkd");
 }
 
-/// nvim or Claude Code inside herdr, tmux, screen or zellij, each asked through `run` only in its own context; screen also reads `proc`
+/// nvim or a coding agent inside herdr, tmux, screen or zellij, each asked through `run` only in its own context; screen also reads `proc`
 /// (`/proc`). Both are test seams. Returns the warnings, for stderr.
 #[must_use]
 fn add_nested(
@@ -209,25 +209,35 @@ fn is_emacs_window(class: &str) -> bool {
 
 /// An editor leading a terminal's foreground group, by comm: Emacs, or vim (`vi` too: the vim provider's names), or
 /// lf (its provider asks it by pid), or lazygit (its provider reads its environment, arguments and directory), or nnn
-/// (its provider reads its environment), or kak (its provider asks its session for the client with that pid), or Claude
-/// Code (its provider reads its version and environment).
+/// (its provider reads its environment), or kak (its provider asks its session for the client with that pid), or a coding
+/// agent (its provider reads its version and environment).
 fn is_editor_comm(comm: &str) -> bool {
     EMACS_COMMS.contains(&comm)
         || matches!(comm, "vim" | "vi" | "lf" | "lazygit" | "nnn" | "kak")
-        || is_claude(comm)
+        || agent(comm).is_some()
 }
 
-/// Claude Code's comm: `claude`, or its npm package's file name when that is run directly.
-pub(crate) fn is_claude(comm: &str) -> bool {
-    matches!(comm, "claude" | "claude.exe")
+/// The provider of a coding agent, by comm: its command, or its npm package's file name when that is run directly.
+fn agent(comm: &str) -> Option<&'static str> {
+    match comm {
+        "claude" | "claude.exe" => Some("claude"),
+        "opencode" | "opencode.exe" => Some("opencode"),
+        _ => None,
+    }
+}
+
+/// `/proc/<pid>` of the session of coding agent `provider` in the focused terminal or pane.
+pub(crate) fn agent_dir(provider: &str) -> Option<std::path::PathBuf> {
+    let dir = std::path::PathBuf::from(format!("/proc/{}", editor_pid()?));
+    let comm = std::fs::read_to_string(dir.join("comm")).ok()?;
+    (agent(comm.trim_end()) == Some(provider)).then_some(dir)
 }
 
 /// The provider of a program looked for inside a multiplexer's focused pane, by comm.
 fn nested_provider(comm: &str) -> Option<&'static str> {
     match comm {
         "nvim" => Some("nvim"),
-        c if is_claude(c) => Some("claude"),
-        _ => None,
+        _ => agent(comm),
     }
 }
 
@@ -493,7 +503,7 @@ fn focused_pane_id(snapshot_json: &str) -> anyhow::Result<String> {
 
 /// The provider and pid of the first of `result.process_info.foreground_processes` from `herdr pane process-info` that
 /// has one (by `name`, not `argv[0]`; any process in the group, not just the leader, so nvim under a wrapper counts);
-/// nvim before Claude Code, which it runs in front of as its editor.
+/// nvim before a coding agent, which it runs in front of as its editor.
 fn pane_program(process_info_json: &str) -> anyhow::Result<Option<(&'static str, Option<u32>)>> {
     let v: serde_json::Value =
         serde_json::from_str(process_info_json).context("parsing herdr's pane process info")?;
@@ -869,9 +879,9 @@ fn providers_for(
             // The client in the terminal; the server renames its argv (`SCREEN`), not its comm.
             Some("screen") => providers.push("screen"),
             Some("yazi") => providers.push("yazi"),
-            // ponytail: the editor Claude Code opens (ctrl+g) runs in its group and isn't read then, though it is in
-            // front; name it from `group`.
-            Some(c) if is_claude(c) => providers.push("claude"),
+            // ponytail: the editor a coding agent opens (Claude Code's ctrl+g) runs in its group and isn't read then,
+            // though it is in front; name it from `group`.
+            Some(c) if agent(c).is_some() => providers.extend(agent(c)),
             Some("micro") => providers.push("micro"),
             // mcedit, mcview and mcdiff are links to mc; comm is the name it was run as.
             // ponytail: mc's subshell (Ctrl-O) runs on its own pty, so the terminal still reports mc and mc's keys show
@@ -2522,6 +2532,7 @@ mod tests {
                 (Some("yazi"), vec!["yazi"]),
                 (Some("claude"), vec!["claude"]),
                 (Some("claude.exe"), vec!["claude"]),
+                (Some("opencode"), vec!["opencode"]),
                 (Some("micro"), vec!["micro"]),
                 (Some("mc"), vec!["mc"]),
                 (Some("mcedit"), vec!["mc"]),
@@ -2627,6 +2638,10 @@ mod tests {
             Some(("nvim", Some(31)))
         );
         assert_eq!(newest_client_runs("1 claude\n").unwrap(), Some("claude"));
+        assert_eq!(
+            newest_client_runs("1 opencode\n").unwrap(),
+            Some("opencode")
+        );
         let table = "CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND\n1 terminal_0 /home/u/.local/bin/claude --resume\n";
         assert_eq!(zellij_client_runs(table).unwrap(), Some("claude"));
         let mut p = providers_for(Some("sway"), Some("foot"), Some("herdr"), &[]);
