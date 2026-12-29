@@ -3,6 +3,7 @@
 use crate::context::Context;
 use crate::sheet::{Sheet, Source};
 
+mod agy;
 mod alacritty;
 mod alacritty_defaults;
 mod awesome;
@@ -140,6 +141,7 @@ pub const KNOWN: &[&str] = &[
     "claude",
     "opencode",
     "pi",
+    "agy",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -153,6 +155,7 @@ pub fn sheet(name: &str, ctx: &Context) -> anyhow::Result<(Sheet, Option<Source>
         "claude" => claude::sheet(),
         "opencode" => opencode::sheet(),
         "pi" => pi::sheet(),
+        "agy" => agy::sheet(),
         "foot" => foot::sheet(),
         "gimp" => gimp::sheet(),
         "helix" => helix::sheet(),

@@ -1,0 +1,71 @@
+`cli.escape` Esc
+`cli.escape` Esc twice
+`cli.escape` Ctrl + C
+`cli.exit` Ctrl + D
+`cli.suspend` Ctrl + Z
+`cli.clear_screen` Ctrl + L
+`agent_view.focus_left` Alt + \[
+`agent_view.focus_right` Alt + \]
+`cli.enter` Enter
+`prompt.submit_alternate` Alt + M
+`prompt.insert_newline` Alt + Enter / Ctrl + J / Shift + Enter
+`cli.cycle_mode` Shift + Tab
+`edit.paste` Ctrl + V / Alt + V
+`view.toggle_trajectory` Ctrl + O
+`view.review_artifact` Ctrl + R
+`edit.open_editor` Ctrl + G
+`subagent.jump_to_waiting` Alt + J
+`subagent.approve_fast` Ctrl + K
+`swarm.board` Alt + S
+`swarm.dismiss` Alt + X
+`—` Ctrl + A
+`—` Ctrl + E
+`edit.undo` Ctrl + \_ / Ctrl + Shift + \-
+`edit.redo` Ctrl + Shift + Z
+`edit.yank` Ctrl + Y
+`—` Ctrl + D
+`voice.start_dictation` F5
+`live.toggle` F6
+`live.mute` Shift + F6
+`live.stop` F7
+`navigation.up` / `navigation.down` ↑ / ↓
+`navigation.page_up` / `navigation.half_page_up` PgUp / Shift + ↑
+`navigation.page_down` / `navigation.half_page_down` PgDn / Shift + ↓
+`navigation.go_to_top` / `navigation.go_to_bottom` Ctrl + Home / Ctrl + End
+`navigation.left` / `navigation.right` ← / →
+`navigation.tab` Tab
+`item.rename` F2
+`item.delete` F4
+`confirm.yes` y
+`confirm.no` n
+`—` Ctrl + G
+`—` Shift + A
+`agent_view.focus_left` Alt + \[ / Alt + ←
+`agent_view.focus_right` Alt + \] / Alt + →
+`agent_view.only` _(unbound)_
+`agent_view.conversation_only` _(unbound)_
+`agent_view.up` (remaps `"k"`; ↑ uses `navigation.up`) ↑ / k
+`agent_view.down` (remaps `"j"`; ↓ uses `navigation.down`) ↓ / j
+`navigation.page_up`, `navigation.page_down` PgUp / PgDn
+`navigation.half_page_up`, `navigation.half_page_down` Shift + ↑ / Shift + ↓
+`agent_view.top` g
+`agent_view.bottom` Shift + G
+`agent_view.prev_section` \[ / { / Shift + Tab
+`agent_view.next_section` \] / } / Tab
+`navigation.left`, `navigation.right` ← / →
+`cli.enter` Enter
+`agent_view.digest` Space
+_(not remappable)_ 1
+_(not remappable)_ 2
+`agent_view.new` n
+`agent_view.pin` p
+`agent_view.unread` u
+`agent_view.stop` s
+`item.rename` F2
+`agent_view.archive` F3
+`agent_view.undo` z
+`item.delete` F4
+`agent_view.dismiss_notice` x
+`agent_view.search` /
+`agent_view.help` ?
+`cli.escape` Esc
