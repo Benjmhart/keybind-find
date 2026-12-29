@@ -99,7 +99,8 @@ Please report security problems privately, through GitHub's private vulnerabilit
   `package.json` of that `pi` (its version; up to the root, any `package.json` above it is looked at for its name), and pi's
   `keybindings.json` and `settings.json` in `$PI_CODING_AGENT_DIR` or `~/.pi/agent`, at most 1 MiB each, only the keys and
   `tuiMode` used, nothing in them run, and
-  `/proc/<pid>/{comm,environ}` of the Antigravity CLI session in the focused terminal (its home folder), and its
+  `/proc/<pid>/{comm,environ,exe}` of the Antigravity CLI session in the focused terminal (its home folder; that executable
+  is run with `--version`), and its
   `keybindings.json` and `settings.json` in `~/.gemini/antigravity-cli`, at most 1 MiB each, only the keys and
   `editorMode` used, nothing in them run, and
   `/proc/<pid>/{comm,fd,net/unix}` of the focused qutebrowser window's process (to find its IPC socket); the first 256

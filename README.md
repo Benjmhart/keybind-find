@@ -773,9 +773,10 @@ In zellij, `keybindings.json` is looked for by keybind-find's own environment.
 Over a session of Google's Antigravity CLI (`agy`), in a terminal or in the focused pane of herdr, tmux or zellij or
 screen's current window, keybind-find lists its keys, grouped by the first part of their action's name (`cli`, `edit`,
 `agent_view`, …). agy can't print its keys, so the defaults are those agy 1.5.22 writes to a new profile, and for Agent
-View those of its [documentation](https://antigravity.google/docs/cli/agent-view). Your
+View, which needs agy 1.6, those of its [documentation](https://antigravity.google/docs/cli/agent-view). Your
 `~/.gemini/antigravity-cli/keybindings.json` goes on top, by the rules agy 1.5.22 was seen to follow: an action's own keys
-replace its defaults, `[]` unbinds it, and a key you give to one action is taken from the default of another. An unknown
+replace its defaults, `[]` unbinds it, and a key you give to one action is taken from the default of another
+(vim's modes and Agent View have keys of their own). An unknown
 action or a key agy can't read (`pageup` for `pgup`) is left out and named in one line; a file agy can't read gives the
 defaults.
 
@@ -784,7 +785,7 @@ A key that works only in a menu, a confirmation, the conversation picker or Agen
 when `settings.json` has `"editorMode": "vim"`; the vim commands themselves aren't. Not listed either: actions without a key,
 and most of the keys agy's configuration can't change.
 
-A session is recognised by its process name, `agy`. Its version isn't checked: `agy --version` takes a third of a second.
+A session is recognised by its process name, `agy`, and its version read with `--version`.
 In zellij, the files are looked for by keybind-find's own environment.
 
 ### yazi
@@ -1422,7 +1423,7 @@ lazygit: 0.66.2 defaults built in (installed 0.66.2)
 The line is red when keybind-find has no defaults for the installed version (it used another version's and says
 which file to add, on stderr), or the installed version is unknown (`installed version unknown`: the program's version
 couldn't be read). A close enough version isn't red: screen's defaults serve every release of the same major.minor, and so do Claude Code's, opencode's and pi's.
-VS Code's, Zed's, alacritty's and Antigravity CLI's versions aren't checked (VS Code's CLI is too slow to run on every press; the other
+VS Code's, Zed's and alacritty's versions aren't checked (VS Code's CLI is too slow to run on every press; the other
 two have no check yet): `installed version not checked`. A program none of whose listed keys are the built-in
 defaults has no line: lf and qutebrowser when they answer (their own complete list), ranger with
 `RANGER_LOAD_DEFAULT_RC=false` and a config file it reads, kitty after `clear_all_shortcuts yes`, and Vimium when

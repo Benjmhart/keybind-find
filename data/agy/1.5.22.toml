@@ -1,5 +1,5 @@
 # Antigravity CLI's default keys. All but agent_view.* are what agy 1.5.22 itself wrote to a new profile's keybindings.json
-# (/keybindings) on 2026-12-29; agent_view.*, which it never writes, are from its documentation of that day, whose other
+# (/keybindings) on 2026-12-29; agent_view.*, which it never writes (they need 1.6), are from its documentation of that day, whose other
 # tables agree (docs-keys.txt, by ci/agy-keys.sh; ci/outdated-defaults.sh compares it with today's).
 # https://antigravity.google/docs/cli/reference https://antigravity.google/docs/cli/agent-view
 "cli.clear_screen" = [["ctrl+l"], "Clear and redraw the screen"]
