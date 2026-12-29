@@ -5,6 +5,8 @@ All notable changes to keybind-find are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
 ### Added
 
 - Claude Code: its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its documented defaults with your `keybindings.json` on top, each menu's and dialog's keys tagged with where they work (`[claude_context=transcript]`), and the prompt's fixed keys (`!`, `@`, …).
@@ -227,7 +229,8 @@ Everything below is new.
 
 - `config.toml` rebinds keybind-find's own picker keys (run, text search, undo, key search, scope); its own keys are listed too.
 
-[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.5.5...staging
+[Unreleased]: https://github.com/Benjmhart/keybind-find/compare/v1.6.0...staging
+[1.6.0]: https://github.com/Benjmhart/keybind-find/compare/v1.5.5...v1.6.0
 [1.5.5]: https://github.com/Benjmhart/keybind-find/compare/v1.5.4...v1.5.5
 [1.5.4]: https://github.com/Benjmhart/keybind-find/compare/v1.5.2...v1.5.4
 [1.5.2]: https://github.com/Benjmhart/keybind-find/compare/v1.5.1...v1.5.2
