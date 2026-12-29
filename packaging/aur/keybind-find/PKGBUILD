@@ -1,7 +1,7 @@
 # Maintainer: Benjmhart
 # Builds from the release's source tarball, following https://wiki.archlinux.org/title/Rust_package_guidelines.
 pkgname=keybind-find
-pkgver=1.5.5
+pkgver=1.6.0
 pkgrel=1
 pkgdesc='A command palette for your whole workspace, built from the keybindings of your window manager and apps'
 arch=('x86_64')
@@ -28,7 +28,7 @@ optdepends=(
   'espanso: list espanso snippets'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('a74b271e4382725f48878295f40569d59666d210555c96f93ce9d131c17e8f6c')
+sha256sums=('a314b669345d608df4e8c01ee0c0c2e2fa4751d6b8a4882a88751c390f4d8d9b')
 
 prepare() {
   cd "$pkgname-$pkgver"
