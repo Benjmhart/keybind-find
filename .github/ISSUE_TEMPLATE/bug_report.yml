@@ -31,7 +31,7 @@ body:
     id: dump
     attributes:
       label: "`keybind-find dump <provider>` output"
-      description: "Replace `<provider>` with the one that is wrong (`xmonad`, `sway`, `nvim`, `herdr`, `tmux`, `alacritty`, `claude`, `vimium`, `espanso`, `sheets`), run `sleep 3; keybind-find dump <provider>` in a terminal, and focus the window in question within three seconds. Remove anything private."
+      description: "Replace `<provider>` with the one that is wrong (`xmonad`, `sway`, `nvim`, `herdr`, `tmux`, `alacritty`, `claude`, `opencode`, `vimium`, `espanso`, `sheets`), run `sleep 3; keybind-find dump <provider>` in a terminal, and focus the window in question within three seconds. Remove anything private."
       render: json
   - type: textarea
     id: stderr

@@ -25,6 +25,21 @@ for d in data/*/; do
         behind=1
       fi
       continue ;;
+    # Likewise: a few actions change in most releases, so the newest release's table is compared, not versions.
+    opencode)
+      json=$(get "https://api.github.com/repos/anomalyco/opencode/releases/latest") || exit 2
+      tag=$(printf '%s' "$json" | jq -r '.tag_name // empty')
+      src=$(get "https://raw.githubusercontent.com/anomalyco/opencode/$tag/packages/tui/src/config/keybind.ts") || exit 2
+      now=$(printf '%s\n' "$src" | sh ci/opencode-keys.sh) || exit 2
+      # Only what is bound, without the descriptions.
+      bound() { sed -nE '/ = \["none"/d; s/^("[^"]*" = \["[^"]*").*/\1]/p'; }
+      built=$(cat data/opencode/*.toml | bound | sort)
+      if [ "$(printf '%s\n' "$now" | bound | sort)" != "$built" ]; then
+        echo "$p: its default keys changed in $tag (< built in, > now):"
+        { printf '%s\n' "$built" | sed 's/^/< /'; printf '%s\n' "$now" | bound | sort | sed 's/^/> /'; } | sort -k2 | uniq -u -f1
+        behind=1
+      fi
+      continue ;;
     herdr) gh=herdrdev/herdr/releases/latest ;;
     vimium) gh=philc/vimium/tags ;; # tags only, no releases
     vscode) gh=microsoft/vscode/releases/latest ;;

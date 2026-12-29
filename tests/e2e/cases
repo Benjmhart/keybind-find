@@ -202,6 +202,14 @@ print("qutebrowser:%d, no comma l" % sum(map(len, s["binds"].values())))' \
     x claude-tmux  "i3 tmux claude" "claude|ctrl+q|Open or close the transcript" -- xterm -e tmux new "CLAUDE_CONFIG_DIR=$cc_tmp exec $cc_tmp/claude 600"
     tmux kill-server 2>/dev/null; rm -rf "$cc_tmp"
   fi
+  # opencode likewise: its cli.json only where the session's own XDG_CONFIG_HOME says, its leader written out.
+  if wanted opencode || wanted opencode-tmux; then
+    oc_tmp=$(mktemp -d); mkdir "$oc_tmp/opencode"; cp /usr/bin/sleep "$oc_tmp/opencode/opencode"
+    echo '{"keybinds": {"leader": "ctrl+o"}}' > "$oc_tmp/opencode/cli.json"
+    x opencode      "i3 opencode"      "opencode|ctrl+o n|Create a new session" -- xterm -e env XDG_CONFIG_HOME="$oc_tmp" "$oc_tmp/opencode/opencode" 600
+    x opencode-tmux "i3 tmux opencode" "opencode|ctrl+o n|Create a new session" -- xterm -e tmux new "XDG_CONFIG_HOME=$oc_tmp exec $oc_tmp/opencode/opencode 600"
+    tmux kill-server 2>/dev/null; rm -rf "$oc_tmp"
+  fi
   # Alt as ESC: by default xterm sets the eighth bit instead (Alt+y types `ù`), which zellij doesn't read as Alt.
   x zellij         "i3 zellij"  "zellij|alt+y|NewTab|input_mode=normal" -- xterm -xrm 'XTerm*metaSendsEscape: true' -e zellij
   # nvim in zellij's one pane, from `zellij action list-clients`. The zellij case's server goes first, gone before the

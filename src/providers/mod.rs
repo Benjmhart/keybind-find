@@ -41,6 +41,7 @@ mod nnn;
 mod nvim;
 mod obsidian;
 mod openbox;
+mod opencode;
 mod pinned;
 mod qtile;
 mod qutebrowser;
@@ -136,6 +137,7 @@ pub const KNOWN: &[&str] = &[
     "mate",
     "qtile",
     "claude",
+    "opencode",
 ];
 
 /// The versions of the built-in defaults of zed (`data/zed/<v>/`) and alacritty (`alacritty_defaults.rs`), which have
@@ -147,6 +149,7 @@ const ALACRITTY_DEFAULTS: &str = "0.17.0";
 pub fn sheet(name: &str, ctx: &Context) -> anyhow::Result<(Sheet, Option<Source>)> {
     match name {
         "claude" => claude::sheet(),
+        "opencode" => opencode::sheet(),
         "foot" => foot::sheet(),
         "gimp" => gimp::sheet(),
         "helix" => helix::sheet(),
@@ -179,6 +182,28 @@ pub fn sheet(name: &str, ctx: &Context) -> anyhow::Result<(Sheet, Option<Source>
             alacritty::sheet(ctx).map(|s| (s, Some(Source::unchecked(ALACRITTY_DEFAULTS))))
         }
         _ => other(name, ctx).map(|s| (s, None)),
+    }
+}
+
+/// The environment of the session at `dir` (`/proc/<pid>`) when it can be read, else `own` (keybind-find's, a test
+/// seam). A variable set empty is unset.
+fn session_env<'a>(
+    dir: Option<&std::path::Path>,
+    own: &'a dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> impl Fn(&str) -> Option<std::ffi::OsString> + 'a {
+    use std::os::unix::ffi::OsStringExt as _;
+    let session = dir
+        .and_then(|d| std::fs::read(d.join("environ")).ok())
+        .filter(|e| !e.is_empty());
+    move |k| {
+        match &session {
+            Some(e) => e
+                .split(|b| *b == 0)
+                .find_map(|kv| kv.strip_prefix(k.as_bytes())?.strip_prefix(b"="))
+                .map(|v| std::ffi::OsString::from_vec(v.to_vec())),
+            None => own(k),
+        }
+        .filter(|v| !v.is_empty())
     }
 }
 
