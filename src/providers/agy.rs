@@ -3,11 +3,15 @@
 //! It is closed source: its rules here are what agy 1.5.22 made of test files when `/keybindings` wrote them back.
 
 use super::opencode::{bind, stroke, tag};
+use super::pinned::{self, parse_version};
+use crate::context::run_for;
 use crate::sheet::{Sheet, Source};
 use anyhow::Context as _;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::process::Command;
+use std::time::Duration;
 
 const VERSION: &str = "1.5.22";
 
@@ -71,6 +75,14 @@ const NAMES: [&str; 14] = [
     "pgdown",
 ];
 
+/// The first version with Agent View.
+const AGENT_VIEW: [u64; 2] = [1, 6];
+
+/// The last minor version whose documentation was compared with the defaults.
+const DOCUMENTED: [u64; 2] = [1, 6];
+
+const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
+
 type Keys = BTreeMap<String, Vec<String>>;
 
 pub fn sheet() -> anyhow::Result<(Sheet, Option<Source>)> {
@@ -84,33 +96,70 @@ pub fn sheet() -> anyhow::Result<(Sheet, Option<Source>)> {
             None
         })
     };
+    let exe = dir
+        .as_deref()
+        .and_then(|d| std::fs::read_link(d.join("exe")).ok());
+    let mut cmd = Command::new(exe.filter(|e| e.is_file()).unwrap_or("agy".into()));
+    cmd.arg("--version");
+    let version = run_for(cmd, VERSION_TIMEOUT).ok();
+    let version = version
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| parse_version(v).is_some());
     let (sheet, notes) = parse(
         read("keybindings.json").as_deref(),
         read("settings.json").as_deref(),
+        has_agent_view(version),
     )?;
     for note in notes {
         eprintln!("keybind-find: agy: {note}");
     }
-    // `agy --version` takes a third of a second, on every press.
-    Ok((sheet, Some(Source::unchecked(VERSION))))
+    Ok((sheet, Some(source(version))))
+}
+
+fn has_agent_view(version: Option<&str>) -> bool {
+    version
+        .and_then(parse_version)
+        .is_none_or(|v| v[..] >= AGENT_VIEW[..])
+}
+
+fn source(version: Option<&str>) -> Source {
+    let minor = |v: &str| parse_version(v).map(|v| v.into_iter().take(2).collect::<Vec<_>>());
+    let known = |v: Vec<u64>| Some(&v) >= minor(VERSION).as_ref() && v[..] <= DOCUMENTED[..];
+    pinned::source(
+        VERSION,
+        version,
+        !version.and_then(minor).is_some_and(known),
+    )
 }
 
 /// The defaults with `config` (the text of `keybindings.json`) laid over them, vim's when `settings` (`settings.json`)
-/// turns them on, and the notes for stderr.
-fn parse(config: Option<&str>, settings: Option<&str>) -> anyhow::Result<(Sheet, Vec<String>)> {
-    let defaults: BTreeMap<String, (Vec<String>, String)> =
+/// turns them on, Agent View's if the version has it, and the notes for stderr.
+fn parse(
+    config: Option<&str>,
+    settings: Option<&str>,
+    agent_view: bool,
+) -> anyhow::Result<(Sheet, Vec<String>)> {
+    let mut defaults: BTreeMap<String, (Vec<String>, String)> =
         toml::from_str(DEFAULTS).context("reading data/agy")?;
     let mut notes = Vec::new();
     // One value of the wrong type and agy reads none of the file.
-    let user: Keys = serde_json::from_str(config.unwrap_or("{}")).unwrap_or_else(|e| {
-        notes.push(format!("keybindings.json: {e}; showing the default keys"));
-        Keys::new()
-    });
+    let user: BTreeMap<String, Option<Vec<String>>> = serde_json::from_str(config.unwrap_or("{}"))
+        .unwrap_or_else(|e| {
+            notes.push(format!("keybindings.json: {e}; showing the default keys"));
+            BTreeMap::new()
+        });
     let settings: Value = serde_json::from_str(settings.unwrap_or("{}")).unwrap_or_else(|e| {
         notes.push(format!("settings.json: {e}; taking vim mode to be off"));
         Value::Null
     });
     let vim = settings["editorMode"] == "vim";
+    // Enter then submits in insert mode too.
+    if settings["vimInsertFirst"] == true {
+        if let Some((keys, _)) = defaults.get_mut("vim.insert.insert_newline") {
+            keys.retain(|k| k != "enter");
+        }
+    }
     let mut left_out = Vec::new();
     // The file's keys, in the order of their actions' names: the first to name a key has it.
     let mut keys = Keys::new();
@@ -120,7 +169,8 @@ fn parse(config: Option<&str>, settings: Option<&str>) -> anyhow::Result<(Sheet,
             continue;
         }
         let mut list = Vec::new();
-        for key in own {
+        // `null` unbinds, as `[]`.
+        for key in own.iter().flatten() {
             let typed = LAYOUT.contains(&action.as_str()) && types_text(key);
             match notation(key).filter(|_| !typed) {
                 Some(key) if list.contains(&key) || taken(&keys, action, &key) => {}
@@ -143,6 +193,27 @@ fn parse(config: Option<&str>, settings: Option<&str>) -> anyhow::Result<(Sheet,
             keys.insert(action.clone(), list);
         }
     }
+    // By its documentation, Agent View ignores a layout key that a list action has by default, and a list key that is a
+    // layout's or moves the selection.
+    let all_keys = keys.clone();
+    let has = |a: &String, key: &String| all_keys[a].contains(key);
+    for (action, list) in keys
+        .iter_mut()
+        .filter(|(a, _)| user.contains_key(*a) && a.starts_with("agent_view."))
+    {
+        let layout = |a: &String| LAYOUT.contains(&a.as_str());
+        list.retain(|key| {
+            let clash = |a: &String| match layout(action) {
+                true => a.starts_with("agent_view.") && !layout(a) && !user.contains_key(a),
+                false => layout(a) || a.starts_with("navigation."),
+            };
+            let free = !all_keys.keys().any(|a| clash(a) && has(a, key));
+            if !free {
+                left_out.push(format!("{action} = {key:?}"));
+            }
+            free
+        });
+    }
     if !left_out.is_empty() {
         notes.push(format!(
             "leaving out keybindings.json entries keybind-find doesn't know or agy can't read: {}",
@@ -155,7 +226,7 @@ fn parse(config: Option<&str>, settings: Option<&str>) -> anyhow::Result<(Sheet,
         binds: BTreeMap::new(),
     };
     for (action, list) in &keys {
-        if action.starts_with("vim.") && !vim {
+        if action.starts_with("vim.") && !vim || action.starts_with("agent_view.") && !agent_view {
             continue;
         }
         let context = CONTEXTS
@@ -170,6 +241,7 @@ fn parse(config: Option<&str>, settings: Option<&str>) -> anyhow::Result<(Sheet,
     }
     let fixed: anyhow::Result<Vec<_>> = FIXED
         .iter()
+        .filter(|(.., context)| agent_view || *context != "agent_view")
         .map(|(key, desc, context)| Ok(bind((*key).into(), desc, "", tag("agy_context", context)?)))
         .collect();
     sheet.binds.insert("fixed".into(), fixed?);
@@ -252,8 +324,8 @@ mod tests {
 
     #[test]
     fn the_defaults_are_whole_and_tagged() {
-        super::super::pinned::assert_data("agy", &format!("{VERSION}.toml"));
-        let (sheet, notes) = parse(None, None).unwrap();
+        pinned::assert_data("agy", &format!("{VERSION}.toml"));
+        let (sheet, notes) = parse(None, None, true).unwrap();
         assert!(notes.is_empty(), "{notes:?}");
         assert_eq!(find(&sheet, "cli.escape"), ["ctrl+c", "Escape"]);
         assert_eq!(
@@ -286,7 +358,7 @@ mod tests {
         }
         // vim's keys only in vim mode.
         assert!(find(&sheet, "vim.normal.submit").is_empty());
-        let (sheet, _) = parse(None, Some(r#"{"editorMode": "vim"}"#)).unwrap();
+        let (sheet, _) = parse(None, Some(r#"{"editorMode": "vim"}"#), true).unwrap();
         assert_eq!(find(&sheet, "vim.normal.submit"), ["ctrl+Return", "ctrl+s"]);
         assert_eq!(find(&sheet, "cli.enter"), ["Return"]);
     }
@@ -294,7 +366,7 @@ mod tests {
     /// As agy 1.5.22 resolved the same entries (2026-12-29); `agent_view.*` by its documentation.
     #[test]
     fn the_users_file_takes_keys_from_the_defaults() {
-        let (sheet, notes) = parse(Some(CONFIG), None).unwrap();
+        let (sheet, notes) = parse(Some(CONFIG), None, true).unwrap();
         for (action, keys) in [
             ("swarm.board", vec!["ctrl+t"]),
             ("voice.start_dictation", vec![]),
@@ -321,7 +393,7 @@ mod tests {
             "// c\n{}",
             r#"{"swarm.board": ["f9"], "edit.undo": "f8"}"#,
         ] {
-            let (sheet, notes) = parse(Some(bad), None).unwrap();
+            let (sheet, notes) = parse(Some(bad), None, true).unwrap();
             assert_eq!(
                 (find(&sheet, "swarm.board"), notes.len()),
                 (vec!["alt+s"], 1),
@@ -329,12 +401,50 @@ mod tests {
             );
         }
         let vim = r#"{"vim.insert.submit": ["enter"]}"#;
-        let (sheet, _) = parse(Some(vim), Some(r#"{"editorMode": "vim"}"#)).unwrap();
+        let (sheet, _) = parse(Some(vim), Some(r#"{"editorMode": "vim"}"#), true).unwrap();
         assert_eq!(
             find(&sheet, "vim.insert.insert_newline"),
             ["alt+Return", "ctrl+j", "shift+Return"]
         );
         assert_eq!(find(&sheet, "cli.enter"), ["Return"]);
+    }
+
+    #[test]
+    fn agent_view_and_vim_follow_the_version_and_settings() {
+        for (version, there) in [
+            (Some("1.5.22"), false),
+            (Some("1.6.0"), true),
+            (Some("2.0.1"), true),
+            (None, true),
+        ] {
+            let (sheet, _) = parse(None, None, has_agent_view(version)).unwrap();
+            assert_eq!(
+                !find(&sheet, "agent_view.pin").is_empty(),
+                there,
+                "{version:?}"
+            );
+        }
+        for (version, mismatch) in [
+            ("1.4.9", true),
+            ("1.5.30", false),
+            ("1.6.5", false),
+            ("1.7.0", true),
+        ] {
+            assert_eq!(source(Some(version)).mismatch, mismatch, "{version}");
+        }
+        // f3 archives; up moves; pin's own key is given up all the same.
+        let clash =
+            r#"{"agent_view.only": ["f3", "alt+o"], "agent_view.pin": ["up"], "edit.yank": null}"#;
+        let (sheet, notes) = parse(Some(clash), None, true).unwrap();
+        assert_eq!(find(&sheet, "agent_view.only"), ["alt+o"]);
+        assert!(find(&sheet, "agent_view.pin").is_empty() && find(&sheet, "edit.yank").is_empty());
+        assert!(
+            notes[0].contains("agent_view.pin") && !notes[0].contains("yank"),
+            "{notes:?}"
+        );
+        let first = r#"{"editorMode": "vim", "vimInsertFirst": true}"#;
+        let (sheet, _) = parse(None, Some(first), true).unwrap();
+        assert!(!find(&sheet, "vim.insert.insert_newline").contains(&"Return"));
     }
 
     /// As agy 1.5.22 kept or dropped them.
