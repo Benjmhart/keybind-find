@@ -1,0 +1,29 @@
+{
+  "swarm.board": [
+    "Ctrl+T"
+  ],
+  "voice.start_dictation": [],
+  "live.stop": [
+    "f6"
+  ],
+  "live.toggle": [
+    "f6",
+    "f12"
+  ],
+  "edit.undo": [
+    "nope+x"
+  ],
+  "confirm.yes": [
+    "ctrl+g"
+  ],
+  "agent_view.top": [
+    "f2"
+  ],
+  "agent_view.only": [
+    "a",
+    "alt+o"
+  ],
+  "no.such": [
+    "f9"
+  ]
+}

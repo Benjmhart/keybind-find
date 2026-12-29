@@ -218,6 +218,14 @@ print("qutebrowser:%d, no comma l" % sum(map(len, s["binds"].values())))' \
     x pi-tmux "i3 tmux pi" "pi|ctrl+n|Start a new session" -- xterm -e tmux new "PI_CODING_AGENT_DIR=$pi_tmp exec $pi_tmp/pi 600"
     tmux kill-server 2>/dev/null; rm -rf "$pi_tmp"
   fi
+  # agy likewise: its keybindings.json only where the session's own HOME says.
+  if wanted agy || wanted agy-tmux; then
+    agy_tmp=$(mktemp -d); mkdir -p "$agy_tmp/.gemini/antigravity-cli"; cp /usr/bin/sleep "$agy_tmp/agy"
+    echo '{"swarm.board": ["ctrl+t"]}' > "$agy_tmp/.gemini/antigravity-cli/keybindings.json"
+    x agy      "i3 agy"      "agy|ctrl+t|Open the live swarm board" -- xterm -e env HOME="$agy_tmp" "$agy_tmp/agy" 600
+    x agy-tmux "i3 tmux agy" "agy|ctrl+t|Open the live swarm board" -- xterm -e tmux new "HOME=$agy_tmp exec $agy_tmp/agy 600"
+    tmux kill-server 2>/dev/null; rm -rf "$agy_tmp"
+  fi
   # Alt as ESC: by default xterm sets the eighth bit instead (Alt+y types `ù`), which zellij doesn't read as Alt.
   x zellij         "i3 zellij"  "zellij|alt+y|NewTab|input_mode=normal" -- xterm -xrm 'XTerm*metaSendsEscape: true' -e zellij
   # nvim in zellij's one pane, from `zellij action list-clients`. The zellij case's server goes first, gone before the

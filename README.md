@@ -58,6 +58,7 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | Claude Code | its keys by where they work: its documented defaults (2.1.358's built in) with your `keybindings.json` on top, and the prompt's fixed keys (`!`, `@`, …) | none ([below](#claude-code)) |
 | opencode | opencode 2's keys: its default table (2.7.0's built in) with your `cli.json` keybinds on top, `<leader>` written out, a dialog's or viewer's keys tagged | none ([below](#opencode)) |
 | pi | the coding agent's keys: its default tables (1.12.0's built in) with your `keybindings.json` on top, a menu's keys tagged | none ([below](#pi)) |
+| Antigravity CLI | `agy`'s keys: its defaults (1.5.22's built in) with your `keybindings.json` on top, a panel's keys tagged | none ([below](#antigravity-cli)) |
 | herdr | herdr's defaults for its version, your `config.toml` and plugin commands | none |
 | tmux | the running server's `list-keys`, so your prefix and bindings, with each key's note | none |
 | GNU screen | its default command keys for its version (4.9 and 5.0 built in) with `/etc/screenrc` and your screenrc's `bind`, `bind -c` and `escape` on top | none ([below](#screen)) |
@@ -79,9 +80,9 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | espanso | `espanso match list`; picking a match types its trigger | none |
 | anything else | a sheet you write, or a script that prints one; a global sheet (`"provider": "*"`) lists things with no key, such as macros, that a pick runs (`"run": [argv]`) | [docs/sheets.md](docs/sheets.md) |
 
-nvim, vim, Emacs (and `emacsclient -t`), nano, micro, mc (and mcedit, mcview, mcdiff), yazi, ncmpcpp, ranger, lf, lazygit, nnn, Kakoune (`kak`), helix, Claude Code, opencode, pi, herdr, tmux, zellij, screen, the shells and less are read when they are the program in the focused terminal window: alacritty, kitty, foot,
+nvim, vim, Emacs (and `emacsclient -t`), nano, micro, mc (and mcedit, mcview, mcdiff), yazi, ncmpcpp, ranger, lf, lazygit, nnn, Kakoune (`kak`), helix, Claude Code, opencode, pi, Antigravity CLI, herdr, tmux, zellij, screen, the shells and less are read when they are the program in the focused terminal window: alacritty, kitty, foot,
 WezTerm, st, xterm/uxterm, Ghostty, GNOME Terminal, Konsole, Xfce Terminal, urxvt or Terminator (by window class, or
-sway `app_id`, Hyprland `class`); nvim, Claude Code, opencode and pi also inside a herdr, tmux or zellij pane or a screen window. When one terminal process runs several shells
+sway `app_id`, Hyprland `class`); nvim, Claude Code, opencode, pi and Antigravity CLI also inside a herdr, tmux or zellij pane or a screen window. When one terminal process runs several shells
 (tabs, splits, or several windows from one process: alacritty's daemon mode, `foot --server`, `urxvtd`; by default
 GNOME Terminal, Konsole, Xfce Terminal, WezTerm, Ghostty and Terminator), keybind-find finds the focused one on X11 when the
 terminal puts the window's id in each shell's environment (`WINDOWID`: Xfce Terminal, kitty, urxvt, alacritty), every
@@ -767,6 +768,26 @@ A session is recognised by its process name, `pi`. Its version is that of the pa
 session's PATH links to, or a standalone build's own; where that is a script (pnpm's), it isn't checked.
 In zellij, `keybindings.json` is looked for by keybind-find's own environment.
 
+### Antigravity CLI
+
+Over a session of Google's Antigravity CLI (`agy`), in a terminal or in the focused pane of herdr, tmux or zellij or
+screen's current window, keybind-find lists its keys, grouped by the first part of their action's name (`cli`, `edit`,
+`agent_view`, …). agy can't print its keys, so the defaults are those agy 1.5.22 writes to a new profile, and for Agent
+View, which needs agy 1.6, those of its [documentation](https://antigravity.google/docs/cli/agent-view). Your
+`~/.gemini/antigravity-cli/keybindings.json` goes on top, by the rules agy 1.5.22 was seen to follow: an action's own keys
+replace its defaults, `[]` unbinds it, and a key you give to one action is taken from the default of another
+(vim's modes and Agent View have keys of their own). An unknown
+action or a key agy can't read (`pageup` for `pgup`) is left out and named in one line; a file agy can't read gives the
+defaults.
+
+A key that works only in a menu, a confirmation, the conversation picker or Agent View's list is tagged with it
+(`[agy_context=confirm]`), since keybind-find can't tell what is open. The `vim.*` keys are listed, tagged with their mode,
+when `settings.json` has `"editorMode": "vim"`; the vim commands themselves aren't. Not listed either: actions without a key,
+and most of the keys agy's configuration can't change.
+
+A session is recognised by its process name, `agy`, and its version read with `--version`.
+In zellij, the files are looked for by keybind-find's own environment.
+
 ### yazi
 
 Over yazi in a terminal, keybind-find lists yazi's keys by section (`mgr`, `input`, `tasks`, …; `manager` before yazi
@@ -1390,8 +1411,8 @@ keybind-find keys            # grab the keyboard, print each key you press in bi
 
 ### Where the keys come from
 
-For 28 programs keybind-find carries the default keys of one version, built in, and lays your config over them:
-alacritty, Claude Code, foot, GIMP, helix, herdr, Kakoune, kitty, Konsole, lazygit, lf, Midnight Commander, micro, nano, ncmpcpp, nnn,
+For 29 programs keybind-find carries the default keys of one version, built in, and lays your config over them:
+alacritty, Antigravity CLI, Claude Code, foot, GIMP, helix, herdr, Kakoune, kitty, Konsole, lazygit, lf, Midnight Commander, micro, nano, ncmpcpp, nnn,
 Obsidian, opencode, pi, qutebrowser, ranger, screen, Vimium, VS Code, Xfce Terminal, yazi, zathura and Zed. When a newer or older version is
 installed, its defaults may differ from the list. So fzf's header has one line for each such program in the list:
 
