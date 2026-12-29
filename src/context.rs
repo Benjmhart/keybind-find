@@ -223,6 +223,7 @@ fn agent(comm: &str) -> Option<&'static str> {
         "claude" | "claude.exe" => Some("claude"),
         "opencode" | "opencode2" | "opencode.exe" => Some("opencode"),
         "pi" => Some("pi"),
+        "agy" => Some("agy"),
         _ => None,
     }
 }
@@ -2536,6 +2537,7 @@ mod tests {
                 (Some("opencode"), vec!["opencode"]),
                 (Some("opencode2"), vec!["opencode"]),
                 (Some("pi"), vec!["pi"]),
+                (Some("agy"), vec!["agy"]),
                 (Some("micro"), vec!["micro"]),
                 (Some("mc"), vec!["mc"]),
                 (Some("mcedit"), vec!["mc"]),
