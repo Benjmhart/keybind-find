@@ -763,7 +763,8 @@ that includes the keys that scroll the transcript; with `"tuiMode": "regular"` i
 aren't listed. Not listed either: actions without a key, extensions' keys, and those of a session started with `--agent-dir` or
 `--tui-mode`, or whose project sets `tuiMode`, which keybind-find can't see: it uses the usual folder and mode.
 
-A session is recognised by its process name, `pi`. Its version is that of the package of the `pi` on the session's PATH.
+A session is recognised by its process name, `pi`. Its version is that of the package the `pi` on the
+session's PATH links to, or a standalone build's own; where that is a script (pnpm's), it isn't checked.
 In zellij, `keybindings.json` is looked for by keybind-find's own environment.
 
 ### yazi

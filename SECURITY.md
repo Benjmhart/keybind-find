@@ -95,7 +95,7 @@ Please report security problems privately, through GitHub's private vulnerabilit
   it runs in herdr), an npm install's `package.json` beside that executable (its version), and that `cli.json` in
   `$OPENCODE_CONFIG_DIR`, `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`, at most 1 MiB, only its keys, tab setting and experiments used, nothing in it
   run, and
-  `/proc/<pid>/{comm,environ,exe}` of the pi session in the focused terminal (which folder and `pi` it uses), the
+  `/proc/<pid>/{comm,cwd,environ,exe}` of the pi session in the focused terminal (which folder and `pi` it uses), the
   `package.json` of that `pi` (its version; up to the root, any `package.json` above it is looked at for its name), and pi's
   `keybindings.json` and `settings.json` in `$PI_CODING_AGENT_DIR` or `~/.pi/agent`, at most 1 MiB each, only the keys and
   `tuiMode` used, nothing in them run, and

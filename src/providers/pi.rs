@@ -8,7 +8,7 @@ use crate::sheet::{Sheet, Source};
 use anyhow::Context as _;
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -51,8 +51,6 @@ const ORDER: [&str; 57] = [
     "app.clipboard.pasteImage",
     "app.interrupt",
     "app.exit",
-    "tui.editor.historyPrevious",
-    "tui.editor.historyNext",
     "app.message.followUp",
     "app.clear",
     "app.suspend",
@@ -80,6 +78,8 @@ const ORDER: [&str; 57] = [
     "tui.editor.deleteCharForward",
     "tui.editor.yank",
     "tui.editor.yankPop",
+    "tui.editor.historyPrevious",
+    "tui.editor.historyNext",
     "tui.editor.cursorLineStart",
     "tui.editor.cursorLineEnd",
     "tui.editor.cursorWordLeft",
@@ -96,18 +96,32 @@ const ORDER: [&str; 57] = [
     "tui.editor.jumpBackward",
 ];
 
+/// A key of one of these goes straight to the editor, past the `is_handler` actions.
+const HISTORY: [&str; 2] = ["tui.editor.historyPrevious", "tui.editor.historyNext"];
+
+/// `app.` actions of the prompt that pi tries after looking for `HISTORY`.
+fn is_handler(action: &str) -> bool {
+    let first = ["app.clipboard.pasteImage", "app.interrupt", "app.exit"];
+    action.starts_with("app.") && !first.contains(&action)
+}
+
+/// Tried before every action but the viewport's, wherever the focus is.
+const DEBUG: &str = "ctrl+shift+d";
+
 /// The editor swallows this action's key and does nothing with it.
 const UNUSED: &str = "tui.input.copy";
 
 /// Keys written in pi's code, which `keybindings.json` can't change.
-const FIXED: [(&str, &str); 3] = [
+const FIXED: [(&str, &str); 4] = [
     ("exclam", "Run a shell command (at the start of the prompt)"),
     ("slash", "Run a command (at the start of the prompt)"),
     ("at", "Mention a file"),
+    (DEBUG, "Write a debug log"),
 ];
 
 /// pi's key names besides letters, digits and symbols, in the only case it takes them.
-const NAMES: [&str; 17] = [
+const NAMES: [&str; 18] = [
+    "clear",
     "escape",
     "esc",
     "enter",
@@ -139,16 +153,23 @@ pub fn sheet() -> anyhow::Result<(Sheet, Option<Source>)> {
     let dir = crate::context::agent_dir("pi");
     let own = |k: &str| std::env::var_os(k);
     let env = super::session_env(dir.as_deref(), &own);
-    let read =
-        |name: &str| match config_dir(&env).map(|d| super::read_capped(&d.join(name), MAX_FILE)) {
-            Some(Ok(text)) => text,
-            Some(Err(e)) => {
-                eprintln!("keybind-find: pi: {name}: {e}; leaving it out");
-                None
-            }
-            None => None,
-        };
-    let fullscreen = fullscreen(read("settings.json").as_deref());
+    let cwd = dir
+        .as_deref()
+        .and_then(|d| std::fs::read_link(d.join("cwd")).ok());
+    let read = |name: &str| match config_dir(&env, cwd.as_deref())
+        .map(|d| super::read_capped(&d.join(name), MAX_FILE))
+    {
+        Some(Ok(text)) => text,
+        Some(Err(e)) => {
+            eprintln!("keybind-find: pi: {name}: {e}; leaving it out");
+            None
+        }
+        None => None,
+    };
+    let fullscreen = fullscreen(read("settings.json").as_deref()).unwrap_or_else(|e| {
+        eprintln!("keybind-find: pi: settings.json: {e}; taking pi to be in fullscreen mode");
+        true
+    });
     let (sheet, notes) = parse(read("keybindings.json").as_deref(), fullscreen)?;
     for note in notes {
         eprintln!("keybind-find: pi: {note}");
@@ -160,15 +181,15 @@ pub fn sheet() -> anyhow::Result<(Sheet, Option<Source>)> {
     ))
 }
 
-/// `$PI_CODING_AGENT_DIR`, else `~/.pi/agent`. `--agent-dir` can't be seen: pi writes its title over its arguments.
-fn config_dir(env: Env) -> Option<PathBuf> {
+/// `$PI_CODING_AGENT_DIR` (a relative one from `cwd`, the session's directory), else `~/.pi/agent`. `--agent-dir` can't be seen: pi writes its title over its arguments.
+fn config_dir(env: Env, cwd: Option<&Path>) -> Option<PathBuf> {
     let home = || env("HOME").map(PathBuf::from);
     let Some(dir) = env("PI_CODING_AGENT_DIR").map(PathBuf::from) else {
         return Some(home()?.join(".pi/agent"));
     };
     match dir.strip_prefix("~") {
         Ok(rest) => Some(home()?.join(rest)),
-        Err(_) => Some(dir),
+        Err(_) => Some(cwd.unwrap_or(Path::new("")).join(dir)),
     }
 }
 
@@ -200,9 +221,9 @@ fn version(dir: &Path, env: Env) -> Option<String> {
 
 /// pi's mode by `settings.json`: fullscreen unless it says `regular`.
 /// ponytail: a project's own `.pi/settings.json` and `--tui-mode` aren't read.
-fn fullscreen(settings: Option<&str>) -> bool {
-    let settings = settings.and_then(|t| serde_json::from_str::<Value>(strip_bom(t)).ok());
-    settings.is_none_or(|s| s["tuiMode"] != "regular")
+fn fullscreen(settings: Option<&str>) -> serde_json::Result<bool> {
+    let settings: Value = serde_json::from_str(strip_bom(settings.unwrap_or("{}")))?;
+    Ok(settings["tuiMode"] != "regular")
 }
 
 fn strip_bom(text: &str) -> &str {
@@ -261,14 +282,18 @@ fn parse(config: Option<&str>, fullscreen: bool) -> anyhow::Result<(Sheet, Vec<S
         binds: BTreeMap::new(),
     };
     // At the prompt a key runs the first action that has it; ctrl+d exits only from an empty prompt.
-    let place = |action: &str| ORDER.iter().position(|a| *a == action);
+    let has = |action: &str, key: &String| keys.get(action).is_some_and(|l| l.contains(key));
     let taken = |action: &str, key: &String| {
-        let earlier = &ORDER[..place(action).unwrap_or(0)];
-        earlier.iter().any(|a| {
-            *a != "app.exit"
-                && listed(a, fullscreen)
-                && keys.get(a).is_some_and(|l| l.contains(key))
-        })
+        if key == DEBUG && !action.starts_with("tui.altScreen.") {
+            return true;
+        }
+        let Some(place) = ORDER.iter().position(|a| *a == action) else {
+            return false;
+        };
+        let history = HISTORY.iter().any(|a| has(a, key));
+        let tried = |a: &str| listed(a, fullscreen) && !(history && is_handler(a));
+        let mut earlier = ORDER[..place].iter().filter(|a| **a != "app.exit");
+        !tried(action) || earlier.any(|a| tried(a) && has(a, key))
     };
     for (&action, list) in &keys {
         if action == UNUSED || !listed(action, fullscreen) {
@@ -295,13 +320,18 @@ fn listed(action: &str, fullscreen: bool) -> bool {
     fullscreen || !action.starts_with("tui.altScreen.")
 }
 
-/// A key or a list of keys; `None` when pi would skip the whole value.
+/// A key or a list of keys, less those no key press sends; `None` when pi would skip the whole value.
 fn keys_of(value: &Value) -> Option<Vec<String>> {
     let items = value.as_array().map_or(std::slice::from_ref(value), |a| a);
-    items.iter().map(|v| notation(v.as_str()?)).collect()
+    let keys: Option<Vec<String>> = items.iter().map(|v| notation(v.as_str()?)).collect();
+    let mut seen = BTreeSet::new();
+    let mut keys = keys?;
+    keys.retain(|k| !k.is_empty() && seen.insert(k.clone()));
+    Some(keys)
 }
 
-/// A key of `keybindings.json` in key notation; `None` for one pi can't read, or `clear`, which no key sends.
+/// A key of `keybindings.json` in key notation; `None` for one pi can't read. Empty for one it reads but that no key
+/// press matches: `clear`, and escape with a modifier.
 fn notation(key: &str) -> Option<String> {
     let mut rest = key;
     let mut mods = Vec::new();
@@ -324,10 +354,11 @@ fn notation(key: &str) -> Option<String> {
                 || f.is_some_and(|n| (1..=12).contains(&n) && rest == format!("f{n}"))
         }
     };
-    if known {
-        stroke(&mods, rest)
-    } else {
-        None
+    match rest {
+        _ if !known => None,
+        "clear" => Some(String::new()),
+        "escape" | "esc" if !mods.is_empty() => Some(String::new()),
+        _ => stroke(&mods, rest),
     }
 }
 
@@ -412,7 +443,7 @@ mod tests {
                 vec![],
             ),
         ] {
-            let (sheet, _) = parse(None, fullscreen(settings)).unwrap();
+            let (sheet, _) = parse(None, fullscreen(settings).unwrap()).unwrap();
             assert_eq!(find(&sheet, "tui.editor.pageUp"), page_up);
             assert_eq!(find(&sheet, "tui.altScreen.pageUp"), viewport);
         }
@@ -452,6 +483,37 @@ mod tests {
     }
 
     #[test]
+    fn a_key_runs_the_action_pi_tries_first() {
+        let runs = |config: &str, key: &str| {
+            let (sheet, notes) = parse(Some(config), true).unwrap();
+            assert!(notes.is_empty(), "{notes:?}");
+            let prompt = all(&sheet).filter(|b| b.key == key && b.when.is_empty());
+            prompt.map(|b| b.action.clone()).collect::<Vec<_>>()
+        };
+        let history = |key: &str| format!(r#"{{"tui.editor.historyPrevious": "{key}"}}"#);
+        assert_eq!(
+            runs(&history("ctrl+p"), "ctrl+p"),
+            ["tui.editor.historyPrevious"]
+        );
+        assert_eq!(runs(&history("up"), "Up"), ["tui.editor.historyPrevious"]);
+        assert_eq!(
+            runs(&history("ctrl+k"), "ctrl+k"),
+            ["tui.editor.deleteToLineEnd"]
+        );
+        // The editor swallows it.
+        assert!(runs(&history("ctrl+c"), "ctrl+c").is_empty());
+        // pi's debug key; `""` is the action of a fixed key.
+        assert_eq!(
+            runs(r#"{"app.session.new": "ctrl+shift+d"}"#, "ctrl+shift+d"),
+            [""]
+        );
+        // Keys no press sends still replace the defaults; a repeated key is one.
+        assert!(runs(r#"{"app.tools.expand": ["f5", "clear"]}"#, "ctrl+o").is_empty());
+        let twice = r#"{"app.session.new": ["f5", "f5"]}"#;
+        assert_eq!(runs(twice, "F5"), ["app.session.new"]);
+    }
+
+    #[test]
     fn keys_are_read_as_pi_reads_them() {
         for (key, want) in [
             ("shift+ctrl+p", Some("ctrl+shift+p")),
@@ -460,6 +522,8 @@ mod tests {
             ("super+pageDown", Some("super+Next")),
             ("?", Some("question")),
             ("f12", Some("F12")),
+            ("ctrl+clear", Some("")),
+            ("shift+esc", Some("")),
             ("f13", None),
             ("f01", None),
             ("pagedown", None),
@@ -487,8 +551,12 @@ mod tests {
             (&[("HOME", "/h")][..], "/h/.pi/agent"),
             (&[("HOME", "/h"), ("PI_CODING_AGENT_DIR", "~/p")], "/h/p"),
             (&[("PI_CODING_AGENT_DIR", "/p")], "/p"),
+            (&[("PI_CODING_AGENT_DIR", ".p")], "/w/.p"),
         ] {
-            assert_eq!(config_dir(&env(set)).unwrap(), Path::new(want));
+            assert_eq!(
+                config_dir(&env(set), Some(Path::new("/w"))).unwrap(),
+                Path::new(want)
+            );
         }
         // npm's layout: `pi` on the PATH links into the package.
         let dir = crate::test_tmp().join(format!("kbf-pi-{}", std::process::id()));
