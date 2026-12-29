@@ -9,6 +9,7 @@ All notable changes to keybind-find are listed here. The format follows
 
 - opencode 2: its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its default table (2.7.0) with your `cli.json` keybinds on top, `<leader>` written out, and a dialog's or viewer's keys tagged with where they work (`[opencode_context=dialog]`).
 - pi, the coding agent: its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its default tables (1.12.0) with your `keybindings.json` on top, and a menu's, the tree's or a list's keys tagged with where they work (`[pi_context=tree]`).
+- Antigravity CLI (`agy`): its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its defaults (1.5.22) with your `keybindings.json` on top, and a menu's, a confirmation's or Agent View's keys tagged with where they work (`[agy_context=confirm]`).
 
 ## [1.6.0] - 2026-12-29
 
