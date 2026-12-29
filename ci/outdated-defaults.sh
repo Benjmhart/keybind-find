@@ -57,6 +57,16 @@ for d in data/*/; do
         behind=1
       fi
       continue ;;
+    # Closed source: its documented key tables are compared.
+    agy)
+      page=$(get https://antigravity.google/docs/cli/reference.md && get https://antigravity.google/docs/cli/agent-view.md) || exit 2
+      now=$(printf '%s\n' "$page" | sh ci/agy-keys.sh) || exit 2
+      if ! diff=$(printf '%s\n' "$now" | diff data/agy/docs-keys.txt -); then
+        echo "$p: its documented keys changed (< built in, > now):"
+        printf '%s\n' "$diff" | grep '^[<>]'
+        behind=1
+      fi
+      continue ;;
     herdr) gh=herdrdev/herdr/releases/latest ;;
     vimium) gh=philc/vimium/tags ;; # tags only, no releases
     vscode) gh=microsoft/vscode/releases/latest ;;

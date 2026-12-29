@@ -99,6 +99,9 @@ Please report security problems privately, through GitHub's private vulnerabilit
   `package.json` of that `pi` (its version; up to the root, any `package.json` above it is looked at for its name), and pi's
   `keybindings.json` and `settings.json` in `$PI_CODING_AGENT_DIR` or `~/.pi/agent`, at most 1 MiB each, only the keys and
   `tuiMode` used, nothing in them run, and
+  `/proc/<pid>/{comm,environ}` of the Antigravity CLI session in the focused terminal (its home folder), and its
+  `keybindings.json` and `settings.json` in `~/.gemini/antigravity-cli`, at most 1 MiB each, only the keys and
+  `editorMode` used, nothing in them run, and
   `/proc/<pid>/{comm,fd,net/unix}` of the focused qutebrowser window's process (to find its IPC socket); the first 256
   bytes of the `qutebrowser` on PATH (its `#!` line); qutebrowser's `autoconfig.yml` (read by qutebrowser's own Python; a `config.py` beside it is only checked for, never read); GIMP's
   `shortcutsrc` (its `GIMP3_DIRECTORY` or `GIMP/3.N` config directory; the file is read whole, at most 4 MiB and a regular
