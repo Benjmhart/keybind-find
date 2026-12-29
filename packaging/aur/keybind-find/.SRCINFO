@@ -1,6 +1,6 @@
 pkgbase = keybind-find
 	pkgdesc = A command palette for your whole workspace, built from the keybindings of your window manager and apps
-	pkgver = 1.5.5
+	pkgver = 1.6.0
 	pkgrel = 1
 	url = https://github.com/Benjmhart/keybind-find
 	arch = x86_64
@@ -23,7 +23,7 @@ pkgbase = keybind-find
 	optdepends = neovim: list the bindings of nvim
 	optdepends = tmux: list the bindings of tmux and the program in its pane
 	optdepends = espanso: list espanso snippets
-	source = keybind-find-1.5.5.tar.gz::https://github.com/Benjmhart/keybind-find/archive/v1.5.5.tar.gz
-	sha256sums = a74b271e4382725f48878295f40569d59666d210555c96f93ce9d131c17e8f6c
+	source = keybind-find-1.6.0.tar.gz::https://github.com/Benjmhart/keybind-find/archive/v1.6.0.tar.gz
+	sha256sums = a314b669345d608df4e8c01ee0c0c2e2fa4751d6b8a4882a88751c390f4d8d9b
 
 pkgname = keybind-find

@@ -2,7 +2,7 @@
 # Installs the static musl binary from the GitHub release (built by .github/workflows/release.yml).
 pkgname=keybind-find-bin
 _pkgname=keybind-find
-pkgver=1.5.5
+pkgver=1.6.0
 pkgrel=1
 pkgdesc='A command palette for your whole workspace, built from the keybindings of your window manager and apps (prebuilt static binary)'
 arch=('x86_64')
@@ -29,7 +29,7 @@ optdepends=(
 # Release binaries are stripped already.
 options=('!strip' '!debug')
 source_x86_64=("$url/releases/download/v$pkgver/$_pkgname-$pkgver-x86_64-unknown-linux-musl.tar.gz")
-sha256sums_x86_64=('6207d7889526f072cf46fc51365abda2370b3f454d7b07eb9be43b1d7d82c877')
+sha256sums_x86_64=('5ad4e86118a5cbfbca4912998fa7d00b680dcbc0a16d8a1faeb4f6d39e6a30b7')
 
 package() {
   cd "$_pkgname-$pkgver-$CARCH-unknown-linux-musl"

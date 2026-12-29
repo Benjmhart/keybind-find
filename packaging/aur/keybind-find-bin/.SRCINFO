@@ -1,6 +1,6 @@
 pkgbase = keybind-find-bin
 	pkgdesc = A command palette for your whole workspace, built from the keybindings of your window manager and apps (prebuilt static binary)
-	pkgver = 1.5.5
+	pkgver = 1.6.0
 	pkgrel = 1
 	url = https://github.com/Benjmhart/keybind-find
 	arch = x86_64
@@ -23,7 +23,7 @@ pkgbase = keybind-find-bin
 	conflicts = keybind-find
 	options = !strip
 	options = !debug
-	source_x86_64 = https://github.com/Benjmhart/keybind-find/releases/download/v1.5.5/keybind-find-1.5.5-x86_64-unknown-linux-musl.tar.gz
-	sha256sums_x86_64 = 6207d7889526f072cf46fc51365abda2370b3f454d7b07eb9be43b1d7d82c877
+	source_x86_64 = https://github.com/Benjmhart/keybind-find/releases/download/v1.6.0/keybind-find-1.6.0-x86_64-unknown-linux-musl.tar.gz
+	sha256sums_x86_64 = 5ad4e86118a5cbfbca4912998fa7d00b680dcbc0a16d8a1faeb4f6d39e6a30b7
 
 pkgname = keybind-find-bin
