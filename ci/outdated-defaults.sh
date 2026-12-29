@@ -40,6 +40,23 @@ for d in data/*/; do
         behind=1
       fi
       continue ;;
+    # Likewise.
+    pi)
+      json=$(get "https://api.github.com/repos/earendil-works/pi/releases/latest") || exit 2
+      tag=$(printf '%s' "$json" | jq -r '.tag_name // empty')
+      raw=https://raw.githubusercontent.com/earendil-works/pi/$tag/packages
+      src=$(get "$raw/tui/src/keybindings.ts" && get "$raw/coding-agent/src/core/keybindings.ts") || exit 2
+      now=$(printf '%s\n' "$src" | sh ci/pi-keys.sh) || exit 2
+      # Without the comments and the descriptions.
+      keys() { sed -nE 's/^("[^"]*" = \[\[.*\]), ".*/\1]/p; /^[A-Za-z]+ = "/p' | sort; }
+      built=$(cat data/pi/*.toml | keys)
+      now=$(printf '%s\n' "$now" | keys)
+      if [ "$now" != "$built" ]; then
+        echo "$p: its default keys changed in $tag (< built in, > now):"
+        { printf '%s\n' "$built" | sed 's/^/< /'; printf '%s\n' "$now" | sed 's/^/> /'; } | sort -k2 | uniq -u -f1
+        behind=1
+      fi
+      continue ;;
     herdr) gh=herdrdev/herdr/releases/latest ;;
     vimium) gh=philc/vimium/tags ;; # tags only, no releases
     vscode) gh=microsoft/vscode/releases/latest ;;

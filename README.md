@@ -57,6 +57,7 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | ncmpcpp | its keys: ncmpcpp's defaults (0.10.1's built in, the same since 0.9.2) with your `bindings` files on top | none ([below](#ncmpcpp)) |
 | Claude Code | its keys by where they work: its documented defaults (2.1.358's built in) with your `keybindings.json` on top, and the prompt's fixed keys (`!`, `@`, …) | none ([below](#claude-code)) |
 | opencode | opencode 2's keys: its default table (2.7.0's built in) with your `cli.json` keybinds on top, `<leader>` written out, a dialog's or viewer's keys tagged | none ([below](#opencode)) |
+| pi | the coding agent's keys: its default tables (1.12.0's built in) with your `keybindings.json` on top, a menu's keys tagged | none ([below](#pi)) |
 | herdr | herdr's defaults for its version, your `config.toml` and plugin commands | none |
 | tmux | the running server's `list-keys`, so your prefix and bindings, with each key's note | none |
 | GNU screen | its default command keys for its version (4.9 and 5.0 built in) with `/etc/screenrc` and your screenrc's `bind`, `bind -c` and `escape` on top | none ([below](#screen)) |
@@ -78,9 +79,9 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | espanso | `espanso match list`; picking a match types its trigger | none |
 | anything else | a sheet you write, or a script that prints one; a global sheet (`"provider": "*"`) lists things with no key, such as macros, that a pick runs (`"run": [argv]`) | [docs/sheets.md](docs/sheets.md) |
 
-nvim, vim, Emacs (and `emacsclient -t`), nano, micro, mc (and mcedit, mcview, mcdiff), yazi, ncmpcpp, ranger, lf, lazygit, nnn, Kakoune (`kak`), helix, Claude Code, opencode, herdr, tmux, zellij, screen, the shells and less are read when they are the program in the focused terminal window: alacritty, kitty, foot,
+nvim, vim, Emacs (and `emacsclient -t`), nano, micro, mc (and mcedit, mcview, mcdiff), yazi, ncmpcpp, ranger, lf, lazygit, nnn, Kakoune (`kak`), helix, Claude Code, opencode, pi, herdr, tmux, zellij, screen, the shells and less are read when they are the program in the focused terminal window: alacritty, kitty, foot,
 WezTerm, st, xterm/uxterm, Ghostty, GNOME Terminal, Konsole, Xfce Terminal, urxvt or Terminator (by window class, or
-sway `app_id`, Hyprland `class`); nvim, Claude Code and opencode also inside a herdr, tmux or zellij pane or a screen window. When one terminal process runs several shells
+sway `app_id`, Hyprland `class`); nvim, Claude Code, opencode and pi also inside a herdr, tmux or zellij pane or a screen window. When one terminal process runs several shells
 (tabs, splits, or several windows from one process: alacritty's daemon mode, `foot --server`, `urxvtd`; by default
 GNOME Terminal, Konsole, Xfce Terminal, WezTerm, Ghostty and Terminator), keybind-find finds the focused one on X11 when the
 terminal puts the window's id in each shell's environment (`WINDOWID`: Xfce Terminal, kitty, urxvt, alacritty), every
@@ -745,6 +746,26 @@ A session is recognised by its process name, `opencode` (or `opencode2`). The ve
 `package.json`): `opencode --version` takes over half a second. opencode 1 has other keys and another config file, so its
 list is wrong: the header's line is red then for an npm install, and says `installed version not checked` for another. In zellij, `cli.json` is looked for by keybind-find's own environment.
 
+### pi
+
+Over a session of [pi](https://github.com/earendil-works/pi), the coding agent, in a terminal or in the focused pane of
+herdr, tmux or zellij or screen's current window, keybind-find lists pi's keys, grouped by a part of their action's name
+(`editor`, `session`, `tree`, …). pi can't print its keys, so the defaults are the tables in its source at 1.12.0, as they
+are on Linux (pi has other defaults in WSL). Your `keybindings.json` goes on top, from `$PI_CODING_AGENT_DIR` by the
+session's own environment, or `~/.pi/agent`: an action's own keys replace its defaults, and `[]` unbinds it. Old action
+names (`cycleModelForward`) work as in pi. An unknown action, or one with a key pi can't read (it keeps its defaults), is
+named in one line; a file that isn't a JSON object gives the defaults.
+
+A key that works only in a menu, the session tree, a session or model list or the search is tagged with it
+(`[pi_context=tree]`), since keybind-find can't tell what is open. When several actions of the prompt have the same key,
+only the one pi runs is listed: binding a key doesn't take it from its default action. In fullscreen mode, pi's default,
+that includes the keys that scroll the transcript; with `"tuiMode": "regular"` in pi's own `settings.json` they
+aren't listed. Not listed either: actions without a key, extensions' keys, and those of a session started with `--agent-dir` or
+`--tui-mode`, or whose project sets `tuiMode`, which keybind-find can't see: it uses the usual folder and mode.
+
+A session is recognised by its process name, `pi`. Its version is that of the package of the `pi` on the session's PATH.
+In zellij, `keybindings.json` is looked for by keybind-find's own environment.
+
 ### yazi
 
 Over yazi in a terminal, keybind-find lists yazi's keys by section (`mgr`, `input`, `tasks`, …; `manager` before yazi
@@ -1368,9 +1389,9 @@ keybind-find keys            # grab the keyboard, print each key you press in bi
 
 ### Where the keys come from
 
-For 27 programs keybind-find carries the default keys of one version, built in, and lays your config over them:
+For 28 programs keybind-find carries the default keys of one version, built in, and lays your config over them:
 alacritty, Claude Code, foot, GIMP, helix, herdr, Kakoune, kitty, Konsole, lazygit, lf, Midnight Commander, micro, nano, ncmpcpp, nnn,
-Obsidian, opencode, qutebrowser, ranger, screen, Vimium, VS Code, Xfce Terminal, yazi, zathura and Zed. When a newer or older version is
+Obsidian, opencode, pi, qutebrowser, ranger, screen, Vimium, VS Code, Xfce Terminal, yazi, zathura and Zed. When a newer or older version is
 installed, its defaults may differ from the list. So fzf's header has one line for each such program in the list:
 
 ```text
@@ -1379,7 +1400,7 @@ lazygit: 0.66.2 defaults built in (installed 0.66.2)
 
 The line is red when keybind-find has no defaults for the installed version (it used another version's and says
 which file to add, on stderr), or the installed version is unknown (`installed version unknown`: the program's version
-couldn't be read). A close enough version isn't red: screen's defaults serve every release of the same major.minor, and so do Claude Code's and opencode's.
+couldn't be read). A close enough version isn't red: screen's defaults serve every release of the same major.minor, and so do Claude Code's, opencode's and pi's.
 VS Code's, Zed's and alacritty's versions aren't checked (VS Code's CLI is too slow to run on every press; the other
 two have no check yet): `installed version not checked`. A program none of whose listed keys are the built-in
 defaults has no line: lf and qutebrowser when they answer (their own complete list), ranger with

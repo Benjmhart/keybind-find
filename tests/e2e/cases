@@ -210,6 +210,14 @@ print("qutebrowser:%d, no comma l" % sum(map(len, s["binds"].values())))' \
     x opencode-tmux "i3 tmux opencode" "opencode|ctrl+o n|Create a new session" -- xterm -e tmux new "XDG_CONFIG_HOME=$oc_tmp exec $oc_tmp/opencode/opencode 600"
     tmux kill-server 2>/dev/null; rm -rf "$oc_tmp"
   fi
+  # pi likewise: its keybindings.json only where the session's own PI_CODING_AGENT_DIR says.
+  if wanted pi || wanted pi-tmux; then
+    pi_tmp=$(mktemp -d); cp /usr/bin/sleep "$pi_tmp/pi"
+    echo '{"app.session.new": "ctrl+n"}' > "$pi_tmp/keybindings.json"
+    x pi      "i3 pi"      "pi|ctrl+n|Start a new session" -- xterm -e env PI_CODING_AGENT_DIR="$pi_tmp" "$pi_tmp/pi" 600
+    x pi-tmux "i3 tmux pi" "pi|ctrl+n|Start a new session" -- xterm -e tmux new "PI_CODING_AGENT_DIR=$pi_tmp exec $pi_tmp/pi 600"
+    tmux kill-server 2>/dev/null; rm -rf "$pi_tmp"
+  fi
   # Alt as ESC: by default xterm sets the eighth bit instead (Alt+y types `ù`), which zellij doesn't read as Alt.
   x zellij         "i3 zellij"  "zellij|alt+y|NewTab|input_mode=normal" -- xterm -xrm 'XTerm*metaSendsEscape: true' -e zellij
   # nvim in zellij's one pane, from `zellij action list-clients`. The zellij case's server goes first, gone before the

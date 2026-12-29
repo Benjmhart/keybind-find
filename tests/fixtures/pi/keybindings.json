@@ -1,0 +1,11 @@
+{
+  "app.session.new": "ctrl+n",
+  "app.session.tree": ["f2", "ctrl+t"],
+  "app.model.select": [],
+  "cycleModelForward": "alt+m",
+  "undo": "f4",
+  "tui.editor.undo": "ctrl+shift+-",
+  "tui.editor.pageUp": "pageup",
+  "app.tools.expand": ["f5", "ctrl+K"],
+  "no.such": "f3"
+}

@@ -104,7 +104,10 @@ pub fn sheet() -> anyhow::Result<(Sheet, Option<Source>)> {
         eprintln!("keybind-find: opencode: {note}");
     }
     let version = dir.as_deref().and_then(npm_version);
-    Ok((sheet, Some(source(version.as_deref()))))
+    Ok((
+        sheet,
+        Some(pinned::source_by_minor(VERSION, version.as_deref())),
+    ))
 }
 
 /// `cli.json` in `$OPENCODE_CONFIG_DIR`, else in `opencode/` of `$XDG_CONFIG_HOME`, else of `~/.config`.
@@ -129,15 +132,6 @@ fn npm_version(dir: &Path) -> Option<String> {
     let text = super::read_capped(&package, MAX_FILE).ok()??;
     let version = serde_json::from_str::<Package>(&text).ok()?.version;
     parse_version(&version).map(|_| version)
-}
-
-/// Its keys change in a few places at most between patch releases, so another major or minor version is a mismatch.
-fn source(installed: Option<&str>) -> Source {
-    let Some(installed) = installed else {
-        return Source::unchecked(VERSION);
-    };
-    let minor = |v: &str| parse_version(v).map(|p| p.into_iter().take(2).collect::<Vec<_>>());
-    pinned::source(VERSION, Some(installed), minor(installed) != minor(VERSION))
 }
 
 /// The defaults with `config` (the text of `cli.json`), then `$OPENCODE_CLI_CONFIG_CONTENT`, laid over them, and the
@@ -219,7 +213,14 @@ fn parse(config: Option<&str>, env: Env) -> anyhow::Result<(Sheet, Vec<String>)>
     }
     let fixed: anyhow::Result<Vec<Bind>> = FIXED
         .iter()
-        .map(|(key, desc, context)| Ok(bind((*key).into(), desc, "", tag(context)?)))
+        .map(|(key, desc, context)| {
+            Ok(bind(
+                (*key).into(),
+                desc,
+                "",
+                tag("opencode_context", context)?,
+            ))
+        })
         .collect();
     sheet.binds.insert("fixed".into(), fixed?);
     if !left_out.is_empty() {
@@ -266,7 +267,7 @@ fn tabs_on(mode: Option<&str>, env: Env) -> bool {
     }
 }
 
-fn bind(key: String, desc: &str, action: &str, when: BTreeMap<Name, Values>) -> Bind {
+pub(super) fn bind(key: String, desc: &str, action: &str, when: BTreeMap<Name, Values>) -> Bind {
     Bind {
         key,
         desc: desc.into(),
@@ -282,15 +283,16 @@ fn when(action: &str) -> anyhow::Result<BTreeMap<Name, Values>> {
     let context = CONTEXTS
         .iter()
         .find(|(start, _)| action != "diff.open" && action.starts_with(start));
-    tag(context.map_or("", |(_, c)| c))
+    tag("opencode_context", context.map_or("", |(_, c)| c))
 }
 
-fn tag(context: &str) -> anyhow::Result<BTreeMap<Name, Values>> {
+/// `[name=context]`; no tag for an empty `context`.
+pub(super) fn tag(name: &str, context: &str) -> anyhow::Result<BTreeMap<Name, Values>> {
     if context.is_empty() {
         return Ok(BTreeMap::new());
     }
     Ok(BTreeMap::from([(
-        "opencode_context".parse()?,
+        name.parse()?,
         Values::from(context.parse::<Name>()?),
     )]))
 }
@@ -476,7 +478,7 @@ const UNSENT: [&str; 36] = [
     "iso_level5_shift",
 ];
 
-fn stroke(mods: &[&str], name: &str) -> Option<String> {
+pub(super) fn stroke(mods: &[&str], name: &str) -> Option<String> {
     let mods: Option<Vec<&str>> = mods
         .iter()
         .map(|m| match *m {
@@ -557,7 +559,7 @@ mod tests {
                 "{start}: no such action"
             );
             for b in all(&sheet).filter(|b| b.action.starts_with(start)) {
-                assert_eq!(b.when, tag(context).unwrap(), "{b:?}");
+                assert_eq!(b.when, tag("opencode_context", context).unwrap(), "{b:?}");
             }
         }
         for unused in UNUSED {
@@ -671,6 +673,7 @@ mod tests {
         let v = npm_version(&dir);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!((none, v.as_deref()), (None, Some("1.19.6")));
+        let source = |v| pinned::source_by_minor(VERSION, v);
         assert!(source(v.as_deref()).mismatch);
         assert!(!source(Some("2.7.3")).mismatch);
         assert!(!source(None).checked);
