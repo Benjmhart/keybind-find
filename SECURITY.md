@@ -93,7 +93,7 @@ Please report security problems privately, through GitHub's private vulnerabilit
   actions used, nothing in it run), and
   `/proc/<pid>/{comm,environ,exe}` of the opencode session in the focused terminal (which `cli.json` it uses, and whether
   it runs in herdr), an npm install's `package.json` beside that executable (its version), and that `cli.json` in
-  `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`, at most 1 MiB, only its keys and tab setting used, nothing in it
+  `$OPENCODE_CONFIG_DIR`, `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`, at most 1 MiB, only its keys, tab setting and experiments used, nothing in it
   run, and
   `/proc/<pid>/{comm,fd,net/unix}` of the focused qutebrowser window's process (to find its IPC socket); the first 256
   bytes of the `qutebrowser` on PATH (its `#!` line); qutebrowser's `autoconfig.yml` (read by qutebrowser's own Python; a `config.py` beside it is only checked for, never read); GIMP's

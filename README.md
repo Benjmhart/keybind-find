@@ -729,7 +729,7 @@ own environment.
 Over an opencode 2 session, in a terminal or in the focused pane of herdr, tmux or zellij or screen's current window,
 keybind-find lists opencode's keys, grouped by the first part of their action's name (`session`, `input`, `diff`, …).
 opencode can't print its keys, so the defaults are the table in its source at 2.7.0, less the actions in it that nothing
-runs any more. `keybinds` of your `cli.json` go on top, from `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`, then
+runs any more. `keybinds` of your `cli.json` go on top, from `$OPENCODE_CONFIG_DIR`, `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`, then
 those of `$OPENCODE_CLI_CONFIG_CONTENT`, both by the session's own environment: an action's own keys replace its
 defaults, and `"none"` or `false` unbinds it. `<leader>` is written out as its key (`ctrl+x n`). An unknown action, or a
 key opencode can't read, is left out and named in one line; a file opencode wouldn't read at all gives the defaults.
@@ -739,7 +739,9 @@ A key that works only in a dialog, the diff viewer, a subagent's session or the 
 `opencode mini`, and most of the few keys written in opencode's code, such as those of its forms. `<leader>1` to `<leader>9` pick a tab
 or, where opencode shows no tabs (in herdr, by default), a pinned session.
 
-A session is recognised by its process name, `opencode`. The version is checked only for an npm install (from its
+`session.find`'s keys are listed when `cli.json` turns that experiment on.
+
+A session is recognised by its process name, `opencode` (or `opencode2`). The version is checked only for an npm install (from its
 `package.json`): `opencode --version` takes over half a second. opencode 1 has other keys and another config file, so its
 list is wrong: the header's line is red then for an npm install, and says `installed version not checked` for another. In zellij, `cli.json` is looked for by keybind-find's own environment.
 

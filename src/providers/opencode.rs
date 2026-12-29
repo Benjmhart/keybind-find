@@ -22,13 +22,23 @@ const DEFAULTS: &str = include_str!(concat!(
 
 const MAX_FILE: u64 = 1 << 20;
 
-/// Actions in the table that no code of 2.7.0 runs (`app.clear`: only `opencode mini`'s): a key does nothing.
-const UNUSED: [&str; 5] = [
+/// Actions in the table that no code of 2.7.0 runs (`app.clear`: only `opencode mini`'s; `which-key.*` too): a key does
+/// nothing. Some have no default key, but a file may still bind them.
+const UNUSED: [&str; 14] = [
     "app.clear",
+    "app.scrap",
+    "diff.collapse",
+    "diff.expand",
+    "diff.expand_all",
+    "diff.switch_focus",
+    "diff.toggle",
+    "model.dialog.usage",
     "session.child.next",
     "session.child.previous",
+    "session.share",
+    "session.tab.history.back",
     "session.tab.history.forward",
-    "which-key.",
+    "session.unshare",
 ];
 
 /// Where an action works, by the start of its name; the rest work at the prompt or in the session behind it.
@@ -67,6 +77,7 @@ type Env<'a> = &'a dyn Fn(&str) -> Option<OsString>;
 struct Config {
     keybinds: BTreeMap<String, Value>,
     tabs: Tabs,
+    experimental: BTreeMap<String, Value>,
 }
 
 #[derive(Default, Deserialize)]
@@ -96,8 +107,11 @@ pub fn sheet() -> anyhow::Result<(Sheet, Option<Source>)> {
     Ok((sheet, Some(source(version.as_deref()))))
 }
 
-/// `opencode/cli.json` in `$XDG_CONFIG_HOME`, else `~/.config`.
+/// `cli.json` in `$OPENCODE_CONFIG_DIR`, else in `opencode/` of `$XDG_CONFIG_HOME`, else of `~/.config`.
 fn config_file(env: Env) -> Option<PathBuf> {
+    if let Some(dir) = env("OPENCODE_CONFIG_DIR") {
+        return Some(PathBuf::from(dir).join("cli.json"));
+    }
     let home = || Some(PathBuf::from(env("HOME")?).join(".config"));
     let config = env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(home)?;
     Some(config.join("opencode/cli.json"))
@@ -142,8 +156,11 @@ fn parse(config: Option<&str>, env: Env) -> anyhow::Result<(Sheet, Vec<String>)>
         match read_config(text, &defaults) {
             Ok(c) => {
                 user.keybinds.extend(c.keybinds);
-                user.tabs.mode = c.tabs.mode.or(user.tabs.mode);
-                user.tabs.enabled = c.tabs.enabled.or(user.tabs.enabled);
+                user.experimental.extend(c.experimental);
+                // `enabled` is the old name of `mode`, whichever of the two texts has it.
+                let old = c.tabs.enabled.map(|on| if on { "on" } else { "off" });
+                let mode = c.tabs.mode.or(old.map(Into::into));
+                user.tabs.mode = mode.or(user.tabs.mode);
             }
             Err(e) => notes.push(format!("{name}: {e:#}; leaving it out, as opencode does")),
         }
@@ -163,7 +180,8 @@ fn parse(config: Option<&str>, env: Env) -> anyhow::Result<(Sheet, Vec<String>)>
         .get("leader")
         .and_then(|(keys, _)| keys_of(&value("leader", keys), None).into_iter().next())
         .and_then(Result::ok);
-    let tabs = tabs_on(&user.tabs, env);
+    let tabs = tabs_on(user.tabs.mode.as_deref(), env);
+    let find = user.experimental.get("session-find") == Some(&Value::Bool(true));
     let mut sheet = Sheet {
         title: "opencode".into(),
         provider: "opencode".into(),
@@ -177,7 +195,9 @@ fn parse(config: Option<&str>, env: Env) -> anyhow::Result<(Sheet, Vec<String>)>
         };
         if action == "leader"
             || action.starts_with(other_slots)
-            || UNUSED.iter().any(|u| action.starts_with(u))
+            || action.starts_with("which-key.")
+            || UNUSED.contains(&action.as_str())
+            || (action == "session.find" && !find)
         {
             continue;
         }
@@ -238,10 +258,10 @@ fn read_config(
 
 /// Whether the session has tabs, whose keys (`<leader>1`) replace the pinned sessions': by default everywhere but in
 /// herdr, which has its own.
-fn tabs_on(tabs: &Tabs, env: Env) -> bool {
-    match (tabs.mode.as_deref(), tabs.enabled) {
-        (Some("on"), _) | (None, Some(true)) => true,
-        (Some("off"), _) | (None, Some(false)) => false,
+fn tabs_on(mode: Option<&str>, env: Env) -> bool {
+    match mode {
+        Some("on") => true,
+        Some("off") => false,
         _ => env("HERDR_ENV").is_none_or(|v| v != "1") && env("HC_TERMINAL_ID").is_none(),
     }
 }
@@ -258,7 +278,10 @@ fn bind(key: String, desc: &str, action: &str, when: BTreeMap<Name, Values>) -> 
 
 /// `[opencode_context=dialog]` for an action that works only there.
 fn when(action: &str) -> anyhow::Result<BTreeMap<Name, Values>> {
-    let context = CONTEXTS.iter().find(|(start, _)| action.starts_with(start));
+    // `diff.open` opens the viewer, from the prompt.
+    let context = CONTEXTS
+        .iter()
+        .find(|(start, _)| action != "diff.open" && action.starts_with(start));
     tag(context.map_or("", |(_, c)| c))
 }
 
@@ -278,6 +301,10 @@ fn keys_of(value: &Value, leader: Option<&str>) -> Vec<Result<String, String>> {
     match value {
         Value::Array(items) => items.iter().flat_map(|v| keys_of(v, leader)).collect(),
         Value::String(s) if s == "none" => vec![],
+        // opencode reads none of a list with an empty entry (`f1,`).
+        Value::String(s) if s.contains(',') && s.split(',').any(|k| k.trim().is_empty()) => {
+            vec![Err(s.clone())]
+        }
         Value::String(s) => s
             .split(',')
             .map(|k| sequence(k.trim(), leader).ok_or_else(|| k.trim().to_string()))
@@ -331,8 +358,8 @@ const MODS: [&str; 8] = [
     "ctrl", "control", "shift", "meta", "alt", "option", "super", "hyper",
 ];
 
-/// The length of the key name `s` starts with, the longest that fits: `f1`–`f99`, one of `NAMES`, or a bare modifier
-/// (which `stroke` refuses).
+/// The length of the key name `s` starts with, the longest that fits: `f1`–`f99`, one of `NAMES`, or one that `stroke`
+/// refuses (`UNSENT`, a bare modifier).
 fn named_length(s: &str) -> Option<usize> {
     let digits = s.strip_prefix('f').map_or(0, |r| {
         r.bytes().take(2).take_while(u8::is_ascii_digit).count()
@@ -340,12 +367,12 @@ fn named_length(s: &str) -> Option<usize> {
     if digits > 0 {
         return Some(1 + digits);
     }
-    let names = NAMES.iter().map(|(n, _)| n).chain(&MODS);
+    let names = NAMES.iter().map(|(n, _)| n).chain(&MODS).chain(&UNSENT);
     names.filter(|n| s.starts_with(**n)).map(|n| n.len()).max()
 }
 
 /// opencode's key names and their keysyms (`enter`, `esc`, `pgup` and `pgdown` are its aliases).
-const NAMES: [(&str, &str); 38] = [
+const NAMES: [(&str, &str); 61] = [
     ("up", "Up"),
     ("down", "Down"),
     ("left", "Left"),
@@ -384,6 +411,69 @@ const NAMES: [(&str, &str); 38] = [
     ("kpend", "KP_End"),
     ("kppageup", "KP_Prior"),
     ("kppagedown", "KP_Next"),
+    ("kpdecimal", "KP_Decimal"),
+    ("kpdivide", "KP_Divide"),
+    ("kpmultiply", "KP_Multiply"),
+    ("kpminus", "KP_Subtract"),
+    ("kpplus", "KP_Add"),
+    ("kpequal", "KP_Equal"),
+    ("kpseparator", "KP_Separator"),
+    ("kpleft", "KP_Left"),
+    ("kpright", "KP_Right"),
+    ("kpup", "KP_Up"),
+    ("kpdown", "KP_Down"),
+    ("kpinsert", "KP_Insert"),
+    ("kpdelete", "KP_Delete"),
+    ("kp0", "KP_0"),
+    ("kp1", "KP_1"),
+    ("kp2", "KP_2"),
+    ("kp3", "KP_3"),
+    ("kp4", "KP_4"),
+    ("kp5", "KP_5"),
+    ("kp6", "KP_6"),
+    ("kp7", "KP_7"),
+    ("kp8", "KP_8"),
+    ("kp9", "KP_9"),
+];
+
+/// opencode's other key names, whole keys to its parser too, which keybind-find doesn't list.
+const UNSENT: [&str; 36] = [
+    "clear",
+    "linefeed",
+    "capslock",
+    "numlock",
+    "scrolllock",
+    "printscreen",
+    "pause",
+    "menu",
+    "apps",
+    "mediaplay",
+    "mediapause",
+    "mediaplaypause",
+    "mediareverse",
+    "mediastop",
+    "mediafastforward",
+    "mediarewind",
+    "medianext",
+    "mediaprev",
+    "mediarecord",
+    "volumedown",
+    "volumeup",
+    "mute",
+    "leftshift",
+    "leftctrl",
+    "leftalt",
+    "leftsuper",
+    "lefthyper",
+    "leftmeta",
+    "rightshift",
+    "rightctrl",
+    "rightalt",
+    "rightsuper",
+    "righthyper",
+    "rightmeta",
+    "iso_level3_shift",
+    "iso_level5_shift",
 ];
 
 fn stroke(mods: &[&str], name: &str) -> Option<String> {
@@ -451,9 +541,16 @@ mod tests {
             find(&sheet, "session.page.up"),
             ["Prior", "ctrl+alt+b", "KP_Prior"]
         );
-        for unlisted in ["leader", "app.debug", "app.clear", "which-key.toggle"] {
+        for unlisted in [
+            "leader",
+            "app.debug",
+            "app.clear",
+            "which-key.toggle",
+            "session.find",
+        ] {
             assert!(find(&sheet, unlisted).is_empty(), "{unlisted}");
         }
+        assert_eq!(when("diff.open").unwrap(), BTreeMap::new());
         for (start, context) in CONTEXTS {
             assert!(
                 defaults.keys().any(|a| a.starts_with(start)),
@@ -464,7 +561,7 @@ mod tests {
             }
         }
         for unused in UNUSED {
-            assert!(defaults.keys().any(|a| a.starts_with(unused)), "{unused}");
+            assert!(defaults.contains_key(unused), "{unused}");
         }
         for b in all(&sheet) {
             assert!(b.key.parse::<keybind_find_sheet::Key>().is_ok(), "{b:?}");
@@ -537,6 +634,14 @@ mod tests {
         assert_eq!(slots(on, &herdr), (true, false));
         let off = Some(r#"{"tabs": {"enabled": false}}"#);
         assert_eq!(slots(off, &no_env), (false, true));
+        let content = env(&[(
+            "OPENCODE_CLI_CONFIG_CONTENT",
+            r#"{"tabs": {"enabled": false}}"#,
+        )]);
+        assert_eq!(slots(on, &content), (false, true));
+        let find_on = Some(r#"{"experimental": {"session-find": true}}"#);
+        let (sheet, _) = parse(find_on, &no_env).unwrap();
+        assert_eq!(find(&sheet, "session.find"), ["ctrl+x f", "super+f"]);
 
         let path = |env: Env| config_file(env).unwrap();
         assert_eq!(
@@ -546,6 +651,13 @@ mod tests {
         assert_eq!(
             path(&env(&[("HOME", "/h"), ("XDG_CONFIG_HOME", "/c")])),
             Path::new("/c/opencode/cli.json")
+        );
+        assert_eq!(
+            path(&env(&[
+                ("XDG_CONFIG_HOME", "/c"),
+                ("OPENCODE_CONFIG_DIR", "/o")
+            ])),
+            Path::new("/o/cli.json")
         );
     }
 
@@ -582,8 +694,12 @@ mod tests {
             ("f", Some("f")),
             ("foo", Some("f o o")),
             ("ctrl+shift", None),
+            ("kpplus", Some("KP_Add")),
+            ("kp5", Some("KP_5")),
+            ("menu", None),
         ] {
             assert_eq!(sequence(keys, Some("ctrl+x")).as_deref(), want, "{keys:?}");
         }
+        assert_eq!(keys_of(&Value::from("f1,"), None), [Err("f1,".to_string())]);
     }
 }

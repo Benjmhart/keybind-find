@@ -221,7 +221,7 @@ fn is_editor_comm(comm: &str) -> bool {
 fn agent(comm: &str) -> Option<&'static str> {
     match comm {
         "claude" | "claude.exe" => Some("claude"),
-        "opencode" | "opencode.exe" => Some("opencode"),
+        "opencode" | "opencode2" | "opencode.exe" => Some("opencode"),
         _ => None,
     }
 }
@@ -2533,6 +2533,7 @@ mod tests {
                 (Some("claude"), vec!["claude"]),
                 (Some("claude.exe"), vec!["claude"]),
                 (Some("opencode"), vec!["opencode"]),
+                (Some("opencode2"), vec!["opencode"]),
                 (Some("micro"), vec!["micro"]),
                 (Some("mc"), vec!["mc"]),
                 (Some("mcedit"), vec!["mc"]),
