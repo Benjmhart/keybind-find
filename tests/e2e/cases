@@ -78,7 +78,7 @@ assert sum(map(len, s["binds"].values())) > 0, "no binds"' "$OUT/defaults-source
     grep -qF "mc's version is unknown: using the defaults of 4.8.33" "$OUT/defaults-source-mc-fail.err" ||
       ds_why+="mc-fail: no note; "
     ds_dump vscode vscode
-    ds_is vscode "$(ds_src 1.143.1 null false false)"
+    ds_is vscode "$(ds_src 1.151.1 null false false)"
     ds_dump less less
     ds_is less null
     # Bare `dump` (every sheet for the focused window) carries it too: nano's, in an xterm.

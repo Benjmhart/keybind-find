@@ -66,7 +66,7 @@ program's real configuration, your own bindings included. A [plugin](docs/plugin
 | less | its keys from `less --help`, with your lesskey file's `#command` binds on top; also under `man`, `git log`, `systemctl status` | none; your keys need less 582+ and the lesskey source file ([below](#less)) |
 | mpv | the bindings of a headless mpv started with your config: built-ins, your `input.conf` and keys your scripts bind at load, with each one's comment | none; it starts mpv on every `Super+/` ([below](#mpv)) |
 | zathura | its keys: zathura's defaults for its version (0.5.2, 0.5.11, 2026.10.23 and 2026.12.22 built in) with your zathurarc's `map`/`unmap` on top | none ([below](#zathura)) |
-| VS Code, VSCodium, Code - OSS | the default keys (1.143.1's built in), your installed extensions' and your `keybindings.json` on top, each tagged with where it works; the file's language guessed from the title | none ([below](#vs-code)) |
+| VS Code, VSCodium, Code - OSS | the default keys (1.151.1's built in), your installed extensions' and your `keybindings.json` on top, each tagged with where it works; the file's language guessed from the title | none ([below](#vs-code)) |
 | Zed | its default keymaps (1.34.0's built in) for your base keymap and vim or helix mode, with your `keymap.json` on top, each tagged with its context; the file's extension guessed from the title | none ([below](#zed)) |
 | qutebrowser | its bindings by mode, asked of the running browser (defaults, `config.py`, `autoconfig.yml`, `:bind`s, as `qute://bindings` lists them) with the mode it is in; else 3.7.0's defaults with your `autoconfig.yml` on top | none ([below](#qutebrowser)) |
 | GIMP | its keyboard shortcuts by menu group, named as its menus name them: GIMP 3.2.8's defaults (built in; 3.2.6's are the same) with your `shortcutsrc` applied as GIMP applies it | none ([below](#gimp)) |
@@ -160,7 +160,7 @@ config dir given with `zathura -c`/`--config-dir`, and for the Flatpak, its runt
 ### VS Code
 
 In a VS Code window (Visual Studio Code, Insiders, VSCodium or Code - OSS, recognised by its window class; the title's
-product name says which), keybind-find lists VS Code's default keybindings for Linux, pinned for 1.143.1 (one version,
+product name says which), keybind-find lists VS Code's default keybindings for Linux, pinned for 1.151.1 (one version,
 not checked against yours, since that would mean running VS Code's CLI on every press), then the keybindings your
 installed extensions contribute, then your `keybindings.json` (`~/.config/<Code|Code - Insiders|VSCodium|Code - OSS>/User/`,
 or under `$XDG_CONFIG_HOME`, or the Flatpak's). As in VS Code, a `-command` rule (yours, or one an extension

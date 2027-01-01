@@ -11,6 +11,10 @@ All notable changes to keybind-find are listed here. The format follows
 - pi, the coding agent: its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its default tables (1.12.0) with your `keybindings.json` on top, and a menu's, the tree's or a list's keys tagged with where they work (`[pi_context=tree]`).
 - Antigravity CLI (`agy`): its keys when a session has focus, in a terminal or inside herdr, tmux, zellij or screen: its defaults (1.5.22) with your `keybindings.json` on top, and a menu's, a confirmation's or Agent View's keys tagged with where they work (`[agy_context=confirm]`).
 
+### Changed
+
+- Built-in defaults for the current versions of two programs. New keys: VS Code 1.151.1 (the Markdown editor's bold, italic and insert menu, find and go to page in a PDF preview, chat and agent sessions, even editor widths and more). Same keys, so no more version note: herdr 0.9.5; its `ctrl++` for the plus key is read too.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

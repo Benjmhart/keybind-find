@@ -1,7 +1,7 @@
 //! herdr: the effective keymap = a versioned registry of herdr's defaults (`data/herdr/<version>.toml`, taken from
 //! herdr's source) ∪ the user's `config.toml` `[keys]` overrides ∪ `[[keys.command]]` bindings (plugin commands
 //! included, titled from `plugins.json`). herdr has no command or API that prints its keymap, so the rules below
-//! follow herdr 0.9.3's `src/config/keybinds.rs` (`build_keybinds`, `reject_binding`, `parse_binding_string`).
+//! follow herdr 0.9.5's `src/config/keybinds.rs` (`build_keybinds`, `reject_binding`, `parse_binding_string`).
 
 use crate::context::Context;
 use crate::sheet::{chord, Bind, Sheet, Source};
@@ -13,13 +13,22 @@ use std::process::Command;
 use toml::{Table, Value};
 
 /// One entry per herdr version whose defaults we know. Supporting a new herdr: add its file and a line here.
-const REGISTRY: &[(&str, &str)] = &[(
-    "0.9.3",
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/data/herdr/0.9.3.toml"
-    )),
-)];
+const REGISTRY: &[(&str, &str)] = &[
+    (
+        "0.9.3",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/herdr/0.9.3.toml"
+        )),
+    ),
+    (
+        "0.9.5",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/herdr/0.9.5.toml"
+        )),
+    ),
+];
 
 /// The only actions that take a `1..9` range, and that take nothing else.
 const INDEXED: &[&str] = &["switch_tab", "switch_workspace", "focus_agent"];
@@ -495,6 +504,14 @@ fn key(herdr: &str, prefix: &str) -> Option<String> {
 
 /// One herdr combo (`shift+tab`, `ctrl+b`, `?`, `N`) as a chord, following herdr's `parse_key_combo`.
 fn combo(s: &str) -> Option<String> {
+    // A literal plus is the key after the last separator (herdr 0.9.5): `+`, `ctrl++`.
+    let s = match s.trim() {
+        "+" => "plus".to_string(),
+        s => match s.strip_suffix("++") {
+            Some(mods) => format!("{mods}+plus"),
+            None => s.to_string(),
+        },
+    };
     let mut mods = Vec::new();
     let mut key = None;
     for part in s.split('+').map(str::trim) {
@@ -610,7 +627,8 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/herdr-plugins.json"
     ));
-    const REG: &str = REGISTRY[0].1;
+    /// The newest.
+    const REG: &str = REGISTRY[REGISTRY.len() - 1].1;
 
     fn all(s: &Sheet) -> Vec<(&str, &Bind)> {
         s.binds
@@ -639,7 +657,7 @@ mod tests {
     fn fixture_title_and_provider() {
         let s = parse(CONFIG, REG, PLUGINS).unwrap();
         assert_eq!(s.provider, "herdr");
-        assert_eq!(s.title, "herdr (defaults: registry 0.9.3)");
+        assert_eq!(s.title, "herdr (defaults: registry 0.9.5)");
     }
 
     #[test]
@@ -829,6 +847,9 @@ command = ""
             ("super+enter", "super+Return"),
             ("f12", "F12"),
             ("prefix+quote", "P apostrophe"),
+            ("prefix++", "P plus"),
+            ("ctrl++", "ctrl+plus"),
+            ("ctrl + alt ++", "ctrl+alt+plus"),
         ] {
             assert_eq!(key(herdr, "P").as_deref(), Some(want), "{herdr}");
         }
@@ -836,6 +857,11 @@ command = ""
             "hyper+x",
             "ctrl+",
             "ctrl+a+b",
+            "ctrl+++",
+            "ctrl++x",
+            "x++",
+            "++",
+            "prefix+++",
             "prefix+",
             "Prefix+space",
             "é",
@@ -859,26 +885,23 @@ command = ""
 
     #[test]
     fn registry_selection() {
-        let src = |i: &str, mismatch| Source {
-            defaults: "0.9.3".into(),
-            installed: Some(i.into()),
+        let src = |v: &str, i: Option<&str>, mismatch| Source {
+            defaults: v.into(),
+            installed: i.map(Into::into),
             checked: true,
             mismatch,
         };
+        for (v, toml) in REGISTRY {
+            assert_eq!(
+                select(Some(v)),
+                Some((*v, *toml, None, src(v, Some(v), false)))
+            );
+        }
         assert_eq!(
-            select(Some("0.9.3")),
-            Some(("0.9.3", REG, None, src("0.9.3", false)))
+            select(Some("0.9.9")).unwrap().3,
+            src("0.9.5", Some("0.9.9"), true)
         );
-        assert_eq!(select(Some("0.9.5")).unwrap().3, src("0.9.5", true));
-        assert_eq!(
-            select(None).unwrap().3,
-            Source {
-                defaults: "0.9.3".into(),
-                installed: None,
-                checked: true,
-                mismatch: true
-            }
-        );
+        assert_eq!(select(None).unwrap().3, src("0.9.3", None, true));
         let fake: &[(&str, &str)] = &[("0.10.0", "c"), ("0.9.1", "a"), ("0.9.3", "b")];
         let pick = |i: Option<&str>| select_from(fake, i).unwrap();
         assert_eq!(pick(Some("0.9.3")), ("0.9.3", "b", None));
@@ -918,7 +941,10 @@ command = ""
         );
         assert!(actions.keys().all(|k| !k.starts_with("navigate_")));
         assert_eq!(reg["prefix"].as_str(), Some("ctrl+b"));
-        // Spot checks against herdr v0.9.3 `impl Default for KeysConfig`.
+        // 0.9.5 changed no default.
+        let old: Table = REGISTRY[0].1.parse().unwrap();
+        assert_eq!(old["actions"], reg["actions"]);
+        // Spot checks against herdr v0.9.5 `impl Default for KeysConfig`.
         for (action, keys) in [
             ("swap_pane_right", vec!["prefix+shift+l"]),
             ("copy_mode", vec!["prefix+["]),

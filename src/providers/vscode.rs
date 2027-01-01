@@ -15,14 +15,14 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-/// VS Code 1.143.1's Linux defaults. One version, no probe (running VS Code's CLI on every press is too slow).
+/// VS Code 1.151.1's Linux defaults. One version, no probe (running VS Code's CLI on every press is too slow).
 // ponytail: one pinned version; a second goes through `pinned::select` by `code --version`.
 const PINNED: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/data/vscode/1.143.1.json"
+    "/data/vscode/1.151.1.json"
 ));
 /// `PINNED`'s version.
-const VERSION: &str = "1.143.1";
+const VERSION: &str = "1.151.1";
 
 type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
@@ -260,7 +260,7 @@ fn facts(title: &str) -> Facts {
     facts
 }
 
-/// VS Code's language id for a file name, from the built-in extensions' `contributes.languages` at 1.143.1: a
+/// VS Code's language id for a file name, from the built-in extensions' `contributes.languages` at 1.151.1: a
 /// `filenames` entry first (`keybindings.json` is `jsonc`), then the longest `extensions` suffix that ends it (`.prompt.md`
 /// before `.md`), both ignoring case as VS Code does.
 // ponytail: the common languages and the names that would otherwise get the wrong one; add a row when one is missing.
@@ -1036,7 +1036,7 @@ mod tests {
             title: None,
             providers: vec![],
         };
-        assert_eq!(sheet(&ctx).unwrap().1, Some(Source::unchecked("1.143.1")));
+        assert_eq!(sheet(&ctx).unwrap().1, Some(Source::unchecked("1.151.1")));
     }
 
     fn fixture(name: &str) -> PathBuf {
@@ -1097,21 +1097,21 @@ mod tests {
     #[test]
     fn pinned_file() {
         assert!(
-            PINNED.contains("d2bbb8a815a1c45fc361a5a88e55528ad2e9ca52")
-                && PINNED.contains("e646868")
+            PINNED.contains("b3ee2f74efe51e8ac1564385b258620af363efdf")
+                && PINNED.contains("5333c1d")
         );
         let entries = pinned_entries();
-        assert_eq!(entries.len(), 1202);
+        assert_eq!(entries.len(), 1220);
         let (s, keys_left, whens_left) = build("Visual Studio Code", &entries);
         // `[IntlBackslash]` (6) and the browser back and forward keys (2 each).
         assert_eq!(keys_left, 10);
         assert_eq!(whens_left, 0, "every default `when` parses");
-        // Binds VS Code never runs on Linux aren't listed (nor counted): 40 `"when": "false"`, and 8 whose `when`
-        // needs another platform (`isWeb`, `isWindows`, `isMacNative`). One pair is the same bind once its `when` is
+        // Binds VS Code never runs on Linux aren't listed (nor counted): 43 `"when": "false"`, and 8 whose `when`
+        // needs another platform (`isWeb`, `isWindows`, `isMacNative`); nor is the one with an empty command. One pair is the same bind once its `when` is
         // reduced to scopes (`ctrl+Up interactive.history.focus`), listed once.
         assert_eq!(
             s.binds.values().map(Vec::len).sum::<usize>(),
-            1202 - 10 - 40 - 8 - 1
+            1220 - 10 - 43 - 8 - 1 - 1
         );
         assert_eq!(
             s.binds
